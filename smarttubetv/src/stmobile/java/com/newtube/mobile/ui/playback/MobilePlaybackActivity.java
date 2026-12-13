@@ -113,6 +113,8 @@ import com.newtube.mobile.player.Media3DebugInfoManager;
 import com.newtube.mobile.player.Media3PlayerController;
 import com.newtube.mobile.player.Media3PlayerInitializer;
 import com.newtube.mobile.player.Media3SubtitleManager;
+import com.newtube.mobile.prefs.MeTubePrefs;
+import com.liskovsoft.sharedutils.helpers.MessageHelpers;
 import com.liskovsoft.smartyoutubetv2.common.prefs.GeneralData;
 import com.liskovsoft.smartyoutubetv2.common.prefs.MainUIData;
 import com.liskovsoft.smartyoutubetv2.common.prefs.PlayerData;
@@ -227,6 +229,8 @@ public class MobilePlaybackActivity extends MobileActivity
     // Casting (Route B scaffolding): cast button + the "Playing on TV" remote panel. The panel is
     // self-contained (own seek bar driven by CastEvents) so the local transport stays untouched.
     private ImageButton mCastButton;
+    /** NEWTUBE(issue #178): top-bar sleep-timer button (between CC and the gear). */
+    private ImageButton mSleepButton;
     private View mCastOverlay;
     private TextView mCastOverlayTitle;
     private ImageButton mCastPlayPause;
@@ -700,6 +704,7 @@ public class MobilePlaybackActivity extends MobileActivity
         mSetupHint = findViewById(R.id.mobile_player_setup_hint);
         mNoticeView = findViewById(R.id.mobile_player_notice);
         mCastButton = findViewById(R.id.mobile_player_cast);
+        mSleepButton = findViewById(R.id.mobile_player_sleep);
         mCastOverlay = findViewById(R.id.mobile_cast_overlay);
         mCastOverlayTitle = findViewById(R.id.mobile_cast_overlay_title);
         mCastPlayPause = findViewById(R.id.mobile_cast_play_pause);
@@ -942,6 +947,14 @@ public class MobilePlaybackActivity extends MobileActivity
         // pending in the submodule - the picker degrades to browse-only with a toast on connect.
         if (mCastButton != null) {
             mCastButton.setOnClickListener(v -> openCastPicker());
+            // NEWTUBE(privacy): hiding the cast button is the fork default; Settings can show it.
+            mCastButton.setVisibility(MeTubePrefs.instance(this).isCastButtonHidden()
+                    ? View.GONE : View.VISIBLE);
+        }
+
+        // NEWTUBE(issue #178): the sleep timer, one tap from the player. Same sheet as the More row.
+        if (mSleepButton != null) {
+            mSleepButton.setOnClickListener(v -> showSleepTimerSheet());
         }
         setupCastOverlay();
         // CC tap toggles captions like the official app (last-used track <-> off; first use falls
@@ -1229,6 +1242,9 @@ public class MobilePlaybackActivity extends MobileActivity
         DefaultTrackSelector trackSelector = mPlayerInitializer.createTrackSelector();
 
         mExoPlayerController.setTrackSelector(trackSelector);
+        // NEWTUBE(audio): the Settings fallback for multi-audio videos without an original track.
+        mExoPlayerController.setPreferredAudioLanguage(
+                MeTubePrefs.instance(this).getPreferredAudioLanguage());
 
         // An engine restart (error fix, network flap) while backgrounded builds a FRESH selector
         // with video re-enabled; re-apply the audio-only drop so the restart doesn't resume video.
@@ -4061,8 +4077,88 @@ public class MobilePlaybackActivity extends MobileActivity
         showPlayerSheet(sheet);
     }
 
-    /** The gear sheet's "More" level: the long tail of SmartTube player actions. */
-    private void openPlayerMoreMenu() {
+    /** Summary shown next to the gear -> More -> Sleep timer row. */
+    private String sleepTimerSummary() {
+        PlayerData playerData = PlayerData.instance(this);
+        if (playerData.isSleepTimerAtVideoEnd()) {
+            return getString(R.string.mobile_sleep_summary_end_of_video);
+        }
+        long remainingMs = playerData.getSleepTimerRemainingMs();
+        if (remainingMs > 0) {
+            return getString(R.string.mobile_sleep_summary_active, formatSleepRemaining(remainingMs));
+        }
+        return getString(R.string.mobile_sleep_summary_off);
+    }
+
+    private static String formatSleepRemaining(long remainingMs) {
+        long minutes = Math.max(1, (remainingMs + 59_999) / 60_000);
+        long hours = minutes / 60;
+        long rest = minutes % 60;
+        if (hours > 0) {
+            return rest > 0 ? hours + ":" + (rest < 10 ? "0" : "") + rest : hours + " h";
+        }
+        return minutes + " min";
+    }
+
+    /**
+     * NEWTUBE(issue #178): the sleep-timer sheet. A duration slider with a live "pause after"
+     * label, then Start, End of video and (when running) Turn off. The slider remembers its last
+     * value so tomorrow's timer starts where tonight's did.
+     */
+    private void showSleepTimerSheet() {
+        PlayerData playerData = PlayerData.instance(this);
+        MeTubePrefs prefs = MeTubePrefs.instance(this);
+
+        BottomSheetDialog dialog = new BottomSheetDialog(this);
+        View content = getLayoutInflater().inflate(R.layout.sheet_mobile_sleep_timer, null);
+        dialog.setContentView(content);
+
+        TextView status = content.findViewById(R.id.sleep_timer_status);
+        com.google.android.material.slider.Slider slider =
+                content.findViewById(R.id.sleep_timer_slider);
+        LinearLayout list = content.findViewById(R.id.sleep_timer_list);
+
+        int startMinutes = Math.max(5, Math.min(120, prefs.getSleepTimerLastMinutes()));
+        slider.setValue(startMinutes);
+        updateSleepStatus(status, (int) slider.getValue());
+        slider.addOnChangeListener((s, value, fromUser) -> {
+            if (fromUser) {
+                updateSleepStatus(status, (int) value);
+            }
+        });
+
+        addQualityRow(list, getString(R.string.mobile_sleep_start), false, () -> {
+            int minutes = (int) slider.getValue();
+            prefs.setSleepTimerLastMinutes(minutes);
+            playerData.startSleepTimer(minutes);
+            MessageHelpers.showMessage(this,
+                    getString(R.string.mobile_sleep_started, minutes));
+            dialog.dismiss();
+        });
+        addQualityRow(list, getString(R.string.mobile_sleep_end_of_video),
+                playerData.isSleepTimerAtVideoEnd(), () -> {
+                    playerData.setSleepTimerAtVideoEnd(true);
+                    MessageHelpers.showMessage(this, R.string.mobile_sleep_started_end_of_video);
+                    dialog.dismiss();
+                });
+        if (playerData.isSleepTimerActive()) {
+            addQualityRow(list, getString(R.string.mobile_sleep_turn_off), false, () -> {
+                playerData.cancelSleepTimer();
+                MessageHelpers.showMessage(this, R.string.mobile_sleep_canceled);
+                dialog.dismiss();
+            });
+        }
+
+        showPlayerSheet(dialog);
+    }
+
+    private void updateSleepStatus(TextView status, int minutes) {
+        if (status != null) {
+            status.setText(getString(R.string.mobile_sleep_status, minutes));
+        }
+    }
+
+    /** The gear sheet's "More" level: the long tail of SmartTube player actions. */    private void openPlayerMoreMenu() {
         if (mPresenter == null) {
             return;
         }
@@ -4104,6 +4200,9 @@ public class MobilePlaybackActivity extends MobileActivity
         // Playback queue.
         addMenuRow(content, sheet, R.drawable.ic_player_queue, R.string.mobile_menu_queue,
                 null, true, () -> openPlayerOption(R.id.action_playback_queue, false));
+        // NEWTUBE(issue #178): sleep timer, also one tap away on the top bar.
+        addMenuRow(content, sheet, R.drawable.ic_player_sleep, R.string.mobile_sleep_title,
+                sleepTimerSummary(), true, this::showSleepTimerSheet);
         // Stats for nerds (debug overlay) toggle.
         addMenuRow(content, sheet, R.drawable.ic_player_stats, R.string.mobile_menu_stats,
                 stateLabel(statsOn), false, () -> openPlayerOption(R.id.action_video_stats, false));

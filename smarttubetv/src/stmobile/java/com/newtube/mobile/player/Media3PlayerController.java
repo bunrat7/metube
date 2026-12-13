@@ -969,6 +969,13 @@ public class Media3PlayerController implements Player.Listener {
         applyPersistedFormats();
     }
 
+    /** NEWTUBE(audio): fallback language for multi-audio videos that mark no original track. */
+    public void setPreferredAudioLanguage(String language) {
+        if (mTrackAdapter != null) {
+            mTrackAdapter.setPreferredAudioLanguage(language);
+        }
+    }
+
     /** The initializer's shared builder guarantees preload/foreground looper and allocator parity. */
     public void attachPreloader(@Nullable DefaultPreloadManager.Builder builder,
             @Nullable DefaultTrackSelector preloadTrackSelector) {

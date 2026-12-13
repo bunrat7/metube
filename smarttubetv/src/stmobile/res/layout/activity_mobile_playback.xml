@@ -174,6 +174,17 @@
                         android:scaleType="fitCenter"
                         android:src="@drawable/ic_player_cc_off" />
 
+                    <ImageButton
+                        android:id="@+id/mobile_player_sleep"
+                        android:layout_width="@dimen/mobile_player_icon_button"
+                        android:layout_height="@dimen/mobile_player_icon_button"
+                        android:background="?attr/selectableItemBackgroundBorderless"
+                        android:contentDescription="@string/mobile_sleep_button"
+                        android:padding="12dp"
+                        android:scaleType="fitCenter"
+                        android:src="@drawable/ic_player_sleep"
+                        android:tint="@color/mobile_player_on_video" />
+
                     <!-- Gear: opens the player-options bottom sheet (quality / speed / PiP up
                          top, then repeat/shuffle/zoom/background/stats/rotate-lock/playlist/
                          queue), each dispatched through PlaybackPresenter.onButtonClicked /

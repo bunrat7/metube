@@ -349,4 +349,24 @@ public class Media3TrackAdapterAudioTest {
         assertEquals("es (original)", playing[0]);
         assertEquals("251", playing[1]);
     }
+
+    @Test
+    public void noOriginalMarkerFallsBackToEnglish() {
+        // A video whose answer marks no Role=main / "(original)" used to be left to media3,
+        // which started on whichever dub came first. MeTube prefers English, then the first.
+        adapter.onTracksChanged(tracks(Arrays.asList(
+                variant("es (dubbed)", C.ROLE_FLAG_DUB),
+                variant("en (dubbed)", C.ROLE_FLAG_DUB))));
+
+        assertEquals("en (dubbed)", audioOverride()[0]);
+    }
+
+    @Test
+    public void noOriginalAndNoEnglishFallsBackToTheFirstVariant() {
+        adapter.onTracksChanged(tracks(Arrays.asList(
+                variant("de (dubbed)", C.ROLE_FLAG_DUB),
+                variant("fr (dubbed)", C.ROLE_FLAG_DUB))));
+
+        assertEquals("de (dubbed)", audioOverride()[0]);
+    }
 }

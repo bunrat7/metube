@@ -1,6 +1,13 @@
 package com.newtube.mobile.ui.settings;
 
+import android.app.Activity;
+import android.content.ActivityNotFoundException;
 import android.content.Context;
+import android.content.Intent;
+import android.content.pm.PackageManager;
+import android.content.pm.ResolveInfo;
+import android.net.Uri;
+import android.provider.Settings;
 
 import androidx.annotation.NonNull;
 
@@ -72,6 +79,7 @@ final class AppPages {
                 context.getString(R.string.mobile_settings_country)).needsRestart());
 
         rows.add(startScreen(context));
+        rows.add(openYouTubeLinks(context));
 
         rows.add(interfaceSize(context, mainUIData));
 
@@ -106,6 +114,40 @@ final class AppPages {
             }
         }
         return choice.bind(sidebar::getBootSectionId, sidebar::setBootSectionId);
+    }
+
+    /**
+     * Issue newtube#120: take the user to Android's "Open by default" screen for this app. The
+     * system owns the actual choice (and asks for confirmation); an app cannot grant itself the
+     * default role. The summary only reports what the system currently resolves for a YouTube URL.
+     */
+    private static SettingsRow openYouTubeLinks(Context context) {
+        return SettingsRow.action(0, context.getString(R.string.mobile_settings_open_links),
+                () -> context.getString(isDefaultLinkHandler(context)
+                        ? R.string.mobile_settings_open_links_on
+                        : R.string.mobile_settings_open_links_off),
+                page -> openDefaultLinksSettings(page.requireActivity()));
+    }
+
+    /** Whether Android currently resolves a YouTube URL to this app without asking. */
+    private static boolean isDefaultLinkHandler(Context context) {
+        Intent probe = new Intent(Intent.ACTION_VIEW,
+                Uri.parse("https://www.youtube.com/watch?v=dQw4w9WgXcQ"));
+        ResolveInfo resolved = context.getPackageManager()
+                .resolveActivity(probe, PackageManager.MATCH_DEFAULT_ONLY);
+        return resolved != null && resolved.activityInfo != null
+                && context.getPackageName().equals(resolved.activityInfo.packageName);
+    }
+
+    private static void openDefaultLinksSettings(@NonNull Activity activity) {
+        Uri app = Uri.parse("package:" + activity.getPackageName());
+        try {
+            activity.startActivity(new Intent(Settings.ACTION_APP_OPEN_BY_DEFAULT_SETTINGS, app));
+        } catch (ActivityNotFoundException notSupported) {
+            // Android 11 and older: no per-app "Open by default" screen; the app's info page is
+            // the closest place from which the user can reach the system's defaults screen.
+            activity.startActivity(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, app));
+        }
     }
 
     /**

@@ -462,8 +462,20 @@ dependencies {
 configurations {
     sabrProofProtoc
 }
+// NEWTUBE(build): host-aware compiler archive, same fix as sabr-media3/build.gradle.
+def sabrProofProtocClassifier = {
+    def osName = System.getProperty('os.name').toLowerCase(Locale.ROOT)
+    def osArch = System.getProperty('os.arch').toLowerCase(Locale.ROOT)
+    if (osName.contains('windows')) {
+        return 'windows-x86_64'
+    }
+    if (osName.contains('mac')) {
+        return osArch.contains('aarch64') ? 'osx-aarch_64' : 'osx-x86_64'
+    }
+    return 'linux-x86_64'
+}()
 dependencies {
-    sabrProofProtoc 'com.google.protobuf:protoc:3.22.3:linux-x86_64@exe'
+    sabrProofProtoc "com.google.protobuf:protoc:3.22.3:${sabrProofProtocClassifier}@exe"
 }
 def sabrProofProtoRoot = file('src/androidTest/proto')
 def sabrProofGeneratedJava = layout.buildDirectory.dir('generated/sabrProof/java')

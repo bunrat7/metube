@@ -93,6 +93,15 @@ public class PlayerData extends DataChangeBase implements PlayerConstants, Profi
     private boolean mIsAllSpeedEnabled;
     private int mPlaybackMode;
     private float mSleepTimerHours;
+    /**
+     * NEWTUBE(sleep-timer): the live timer, set from the player's clock button / More row. Wall
+     * clock, not a duration: the player ticks it and pauses once when it passes. Transient on
+     * purpose - a timer the user set for tonight must not pause tomorrow's video after a restart.
+     * {@link #mSleepTimerHours} keeps its old meaning (the Settings default for the automatic
+     * "pause this long after a video opens" timer).
+     */
+    private long mSleepTimerEndMs;
+    private boolean mSleepTimerAtVideoEnd;
     private boolean mIsQualityInfoEnabled;
     private boolean mIsSpeedPerVideoEnabled;
     private boolean mIsTimeCorrectionEnabled;
@@ -756,6 +765,47 @@ public class PlayerData extends DataChangeBase implements PlayerConstants, Profi
     public void setSleepTimerHours(float hours) {
         mSleepTimerHours = hours;
         persistState();
+    }
+
+    // ---------------------------------------------------------------------------------------------
+    // NEWTUBE(sleep-timer): the quick-access timer (player top bar + gear -> More).
+    // ---------------------------------------------------------------------------------------------
+
+    /** Starts a live timer that pauses playback after {@code minutes}; 0 cancels it. */
+    public void startSleepTimer(int minutes) {
+        mSleepTimerAtVideoEnd = false;
+        mSleepTimerEndMs = minutes > 0 ? System.currentTimeMillis() + minutes * 60_000L : 0;
+    }
+
+    /** Pauses when the current video ends instead of after a duration. */
+    public void setSleepTimerAtVideoEnd(boolean atEnd) {
+        mSleepTimerAtVideoEnd = atEnd;
+        if (atEnd) {
+            mSleepTimerEndMs = 0;
+        }
+    }
+
+    public boolean isSleepTimerAtVideoEnd() {
+        return mSleepTimerAtVideoEnd;
+    }
+
+    public void cancelSleepTimer() {
+        mSleepTimerEndMs = 0;
+        mSleepTimerAtVideoEnd = false;
+    }
+
+    public boolean isSleepTimerActive() {
+        return mSleepTimerAtVideoEnd || mSleepTimerEndMs > 0;
+    }
+
+    /** Milliseconds left on the live timer; 0 when it is not running or already due. */
+    public long getSleepTimerRemainingMs() {
+        return mSleepTimerEndMs > 0 ? Math.max(0, mSleepTimerEndMs - System.currentTimeMillis()) : 0;
+    }
+
+    /** True once the live timer has passed; the caller cancels it after pausing. */
+    public boolean isSleepTimerDue() {
+        return mSleepTimerEndMs > 0 && System.currentTimeMillis() >= mSleepTimerEndMs;
     }
 
     public boolean isTimeCorrectionEnabled() {

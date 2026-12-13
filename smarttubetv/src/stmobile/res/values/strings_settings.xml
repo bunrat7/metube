@@ -21,8 +21,7 @@
     </plurals>
     <string name="mobile_settings_hours_minutes">%1$d h %2$d min</string>
 
-    <!-- Top level -->
-    <string name="mobile_settings_account">Account</string>
+    <!-- Top level -->    <string name="mobile_settings_account">Account</string>
     <string name="mobile_settings_account_signed_out">Not signed in · Sign in to see your subscriptions</string>
     <string name="mobile_settings_account_switch">Switch or manage accounts</string>
     <string name="mobile_settings_group_app">App</string>
@@ -30,6 +29,10 @@
     <string name="mobile_settings_group_other">Other</string>
     <string name="mobile_settings_general">General</string>
     <string name="mobile_settings_general_summary">Theme, language, start screen</string>
+    <string name="mobile_settings_open_links">Open YouTube links</string>
+    <string name="mobile_settings_open_links_on">Default for YouTube links</string>
+    <string name="mobile_settings_open_links_off">Not the default — tap to choose</string>
+    <string name="mobile_settings_open_links_note">Android asks you to confirm the change. This opens the system screen for %1$s; an app cannot make itself the default.</string>
     <string name="mobile_settings_general_summary_value">%1$s theme, language, start screen</string>
     <string name="mobile_settings_theme_system_short">System</string>
     <string name="mobile_settings_theme_light_short">Light</string>
@@ -179,6 +182,8 @@
     <string name="mobile_settings_sleep_timer_summary">Pauses %1$s after you open a video</string>
     <string name="mobile_settings_audio_focus">Pause for other sounds</string>
     <string name="mobile_settings_audio_focus_summary">Pauses for calls and other apps\' audio. Applies to the next video you open</string>
+    <string name="mobile_settings_cast_button">Show cast button</string>
+    <string name="mobile_settings_cast_button_summary">The screenshare/cast icon in the player. Hidden by default in MeTube</string>
     <string name="mobile_settings_resume">Resume</string>
     <string name="mobile_settings_resume_short">Resume short videos</string>
     <string name="mobile_settings_resume_short_summary">Videos under 6 minutes start from the beginning unless this is on</string>

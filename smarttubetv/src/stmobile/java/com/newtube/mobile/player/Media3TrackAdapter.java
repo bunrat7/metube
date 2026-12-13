@@ -48,6 +48,11 @@ class Media3TrackAdapter {
     private Tracks mTracks = Tracks.EMPTY;
     /** NEWTUBE(mobile): default multi-audio videos to the untranslated ("original") track. */
     private boolean mPreferOriginalAudio;
+    /**
+     * NEWTUBE(audio): the fallback when a multi-language video marks no original track - "auto"
+     * (English, else first), or a language code picked in Settings.
+     */
+    private String mPreferredAudioLanguage = "auto";
 
     Media3TrackAdapter(DefaultTrackSelector trackSelector) {
         mTrackSelector = trackSelector;
@@ -55,6 +60,11 @@ class Media3TrackAdapter {
 
     void setPreferOriginalAudio(boolean prefer) {
         mPreferOriginalAudio = prefer;
+    }
+
+    /** "auto" (English, else first) or a language code used when no original track is marked. */
+    void setPreferredAudioLanguage(@Nullable String language) {
+        mPreferredAudioLanguage = language != null ? language : "auto";
     }
 
     /** New source opened: stale (group-bound) overrides can't apply to the next video. */
@@ -284,11 +294,16 @@ class Media3TrackAdapter {
 
     /** No pick at all: default the audio to YouTube's untranslated ("original") variant. */
     private void applyOriginalAudioDefault() {
-        TrackLocation best = null;
-        int bestBitrate = -1;
+        TrackLocation original = null;
+        int originalBitrate = -1;
         boolean multipleLanguages = false;
         boolean seenAny = false;
         String firstLanguage = null;
+        // NEWTUBE(audio #199-adjacent): the best track of every language variant, in manifest order.
+        // Used for the "no original marked" fallback (English, else first) instead of leaving the
+        // pick to media3, which happily starts on whichever dub the manifest lists first.
+        java.util.LinkedHashMap<String, TrackLocation> bestByLanguage = new java.util.LinkedHashMap<>();
+        java.util.LinkedHashMap<String, Integer> bitrateByLanguage = new java.util.LinkedHashMap<>();
 
         for (Tracks.Group group : mTracks.getGroups()) {
             if (group.getType() != C.TRACK_TYPE_AUDIO) {
@@ -298,7 +313,8 @@ class Media3TrackAdapter {
                 if (!group.isTrackSupported(i)) {
                     continue;
                 }
-                String language = Media3FormatConverter.pickLanguage(group.getTrackFormat(i));
+                androidx.media3.common.Format format = group.getTrackFormat(i);
+                String language = Media3FormatConverter.pickLanguage(format);
                 if (!seenAny) {
                     // A plain null-check can't track the first language: the original often has
                     // no xtags (language == null), and it must still count as a distinct variant.
@@ -307,22 +323,81 @@ class Media3TrackAdapter {
                 } else if (!TextUtils.equals(firstLanguage, language)) {
                     multipleLanguages = true;
                 }
-                if (isOriginalAudio(group.getTrackFormat(i))) {
-                    int bitrate = group.getTrackFormat(i).bitrate;
-                    if (bitrate > bestBitrate) {
-                        bestBitrate = bitrate;
-                        best = new TrackLocation(group, i);
+
+                String key = languageKey(language);
+                Integer bestInLanguage = bitrateByLanguage.get(key);
+                if (bestInLanguage == null || format.bitrate > bestInLanguage) {
+                    bitrateByLanguage.put(key, format.bitrate);
+                    bestByLanguage.put(key, new TrackLocation(group, i));
+                }
+
+                if (isOriginalAudio(format)) {
+                    if (format.bitrate > originalBitrate) {
+                        originalBitrate = format.bitrate;
+                        original = new TrackLocation(group, i);
                     }
                 }
             }
         }
 
         // Single-language videos: media3's own default is already right; don't pin anything.
-        if (best != null && multipleLanguages) {
+        if (!multipleLanguages) {
+            return;
+        }
+
+        TrackLocation chosen = original;
+        if (chosen == null) {
+            // No Role=main / "(original)" marker: prefer the configured language, else English,
+            // else the first variant the video ships.
+            String preferred = mPreferredAudioLanguage;
+            if (preferred == null || preferred.isEmpty()
+                    || "auto".equalsIgnoreCase(preferred)) {
+                chosen = findLanguage(bestByLanguage, "en");
+            } else {
+                chosen = findLanguage(bestByLanguage, preferred);
+            }
+            if (chosen == null) {
+                chosen = bestByLanguage.values().iterator().next();
+            }
+        }
+
+        if (chosen != null) {
             mTrackSelector.setParameters(mTrackSelector.buildUponParameters()
                     .setOverrideForType(
-                            new TrackSelectionOverride(best.group.getMediaTrackGroup(), best.trackIndex)));
+                            new TrackSelectionOverride(chosen.group.getMediaTrackGroup(), chosen.trackIndex)));
         }
+    }
+
+    /** Normalized primary language subtag ("en-US (dubbed)" -> "en"); "" for an untagged track. */
+    private static String languageKey(@Nullable String language) {
+        if (language == null) {
+            return "";
+        }
+        String value = language.trim();
+        int cut = value.length();
+        for (int i = 0; i < value.length(); i++) {
+            char c = value.charAt(i);
+            if (c == '-' || c == '_' || c == ' ' || c == '(') {
+                cut = i;
+                break;
+            }
+        }
+        return value.substring(0, cut).toLowerCase(java.util.Locale.ROOT);
+    }
+
+    @Nullable
+    private static TrackLocation findLanguage(java.util.LinkedHashMap<String, TrackLocation> byLanguage,
+            String language) {
+        String wanted = languageKey(language);
+        if (wanted.isEmpty()) {
+            return null;
+        }
+        for (java.util.Map.Entry<String, TrackLocation> entry : byLanguage.entrySet()) {
+            if (audioLanguageEquals(entry.getKey(), wanted)) {
+                return entry.getValue();
+            }
+        }
+        return null;
     }
 
     /** Preset codec ("vp9"/"avc"...) -> soft media3 mime preference; unknown -> no preference. */
