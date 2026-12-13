@@ -27,11 +27,13 @@ class PlaylistHeaderAdapter extends RecyclerView.Adapter<PlaylistHeaderAdapter.H
     interface Callbacks {
         void onPlayAll();
         void onShuffle();
+        void onRemoveWatched();
     }
 
     private final Callbacks mCallbacks;
     private Video mPlaylist;
     private boolean mActionsEnabled;
+    private boolean mRemoveWatchedEnabled;
 
     PlaylistHeaderAdapter(Callbacks callbacks) {
         mCallbacks = callbacks;
@@ -68,6 +70,19 @@ class PlaylistHeaderAdapter extends RecyclerView.Adapter<PlaylistHeaderAdapter.H
         return mPlaylist != null;
     }
 
+    /** NEWTUBE(issue #148): show "Remove watched videos" once the list actually holds watched ones. */
+    void setRemoveWatchedEnabled(boolean enabled) {
+        if (mRemoveWatchedEnabled == enabled) {
+            return;
+        }
+
+        mRemoveWatchedEnabled = enabled;
+
+        if (mPlaylist != null) {
+            notifyItemChanged(0);
+        }
+    }
+
     @Override
     public int getItemCount() {
         return mPlaylist != null ? 1 : 0;
@@ -84,7 +99,7 @@ class PlaylistHeaderAdapter extends RecyclerView.Adapter<PlaylistHeaderAdapter.H
 
     @Override
     public void onBindViewHolder(@NonNull HeaderHolder holder, int position) {
-        holder.bind(mPlaylist, mActionsEnabled);
+        holder.bind(mPlaylist, mActionsEnabled, mRemoveWatchedEnabled);
     }
 
     static class HeaderHolder extends RecyclerView.ViewHolder {
@@ -95,6 +110,7 @@ class PlaylistHeaderAdapter extends RecyclerView.Adapter<PlaylistHeaderAdapter.H
         private final TextView mMeta;
         private final MaterialButton mPlayAll;
         private final MaterialButton mShuffle;
+        private final MaterialButton mRemoveWatched;
 
         HeaderHolder(@NonNull View itemView, Callbacks callbacks) {
             super(itemView);
@@ -106,15 +122,19 @@ class PlaylistHeaderAdapter extends RecyclerView.Adapter<PlaylistHeaderAdapter.H
             mMeta = itemView.findViewById(R.id.mobile_channel_uploads_header_meta);
             mPlayAll = itemView.findViewById(R.id.mobile_channel_uploads_header_play_all);
             mShuffle = itemView.findViewById(R.id.mobile_channel_uploads_shuffle);
+            mRemoveWatched = itemView.findViewById(R.id.mobile_channel_uploads_remove_watched);
 
             mPlayAll.setOnClickListener(v -> callbacks.onPlayAll());
             mShuffle.setOnClickListener(v -> callbacks.onShuffle());
+            mRemoveWatched.setOnClickListener(v -> callbacks.onRemoveWatched());
         }
 
-        void bind(Video playlist, boolean actionsEnabled) {
+        void bind(Video playlist, boolean actionsEnabled, boolean removeWatchedEnabled) {
             if (playlist == null) {
                 return;
             }
+
+            mRemoveWatched.setVisibility(removeWatchedEnabled ? View.VISIBLE : View.GONE);
 
             mTitle.setText(playlist.getTitle());
 

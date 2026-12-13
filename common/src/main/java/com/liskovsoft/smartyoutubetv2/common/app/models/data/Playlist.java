@@ -1,6 +1,15 @@
 package com.liskovsoft.smartyoutubetv2.common.app.models.data;
 
-import com.liskovsoft.smartyoutubetv2.common.utils.Utils;
+import android.content.Context;
+
+import androidx.annotation.Nullable;
+
+import com.liskovsoft.sharedutils.mylogger.Log;
+import com.liskovsoft.smartyoutubetv2.common.prefs.AppPrefs;
+
+import org.json.JSONArray;
+import org.json.JSONException;
+import org.json.JSONObject;
 
 import java.util.ArrayList;
 import java.util.Collections;
@@ -8,21 +17,29 @@ import java.util.List;
 
 /**
  * Manages a playlist of videos.
+ *
+ * <p>NEWTUBE(issue #113): the queue is unlimited and persisted, so "Play next"/"Add to queue"
+ * survive an app restart - the old 50/300-item cap silently dropped the oldest entries and the
+ * list lived only in memory. Items are stored per profile (see {@link AppPrefs#getProfileData}),
+ * which also keeps a guest queue separate from a signed-in one once profiles are enabled.</p>
  */
-public class Playlist {
-    private static final int LOW_RAM_PLAYLIST_MAX_SIZE = 50;
-    private static final int HIGH_RAM_PLAYLIST_MAX_SIZE = 300;
-    private final int mPlaylistMaxSize;
+public class Playlist implements AppPrefs.ProfileChangeListener {
+    private static final String TAG = Playlist.class.getSimpleName();
+    /** Plain SharedPreferences key (AppPrefs adds the profile prefix). */
+    private static final String QUEUE_DATA = "playback_queue";
+    private static final String JSON_ITEMS = "items";
+    private static final String JSON_INDEX = "index";
     private final List<Video> mPlaylist;
     private final List<Video> mSyncedItems;
     private int mCurrentIndex;
     private static Playlist sInstance;
+    @Nullable private Context mContext;
+    private boolean mRestoring;
 
     private Playlist() {
         mPlaylist = new ArrayList<>();
         mSyncedItems = new ArrayList<>();
         mCurrentIndex = -1;
-        mPlaylistMaxSize = Utils.isEnoughRam() ? HIGH_RAM_PLAYLIST_MAX_SIZE : LOW_RAM_PLAYLIST_MAX_SIZE;
     }
 
     public static Playlist instance() {
@@ -34,15 +51,41 @@ public class Playlist {
     }
 
     /**
+     * NEWTUBE(issue #113): attaches the queue to app storage and restores the last session's
+     * entries. Called once from the application start; every later mutation persists itself.
+     * Safe to call more than once.
+     */
+    public void init(Context context) {
+        if (mContext != null || context == null) {
+            return;
+        }
+
+        mContext = context.getApplicationContext();
+        AppPrefs.instance(mContext).addListener(this);
+        restoreQueue();
+    }
+
+    /**
+     * NEWTUBE(issue #113): the user switched profiles - load that profile's own queue instead of
+     * leaking the previous one across accounts.
+     */
+    @Override
+    public void onProfileChanged() {
+        restoreQueue();
+    }
+
+    /**
      * Clears the videos from the playlist.
      */
     public void clear() {
         mPlaylist.clear();
         mCurrentIndex = -1;
+        persistQueue();
     }
 
     public void clearPosition() {
         mCurrentIndex = -1;
+        persistQueue();
     }
 
     /**
@@ -51,6 +94,7 @@ public class Playlist {
     public void addAll(List<Video> videos) {
         mPlaylist.removeAll(videos);
         mPlaylist.addAll(videos);
+        persistQueue();
     }
 
     /**
@@ -69,6 +113,7 @@ public class Playlist {
         // And replace to correct position sync in fragments
         if (video.equals(current)) {
             replace(current, video);
+            persistQueue();
             return;
         }
 
@@ -85,8 +130,8 @@ public class Playlist {
 
         // Video opened from the browser or suggestions.
         // In this case remove all next items.
-        trimPlaylist();
         stripPrevItem();
+        persistQueue();
     }
 
     public void next(Video video) {
@@ -107,8 +152,8 @@ public class Playlist {
 
         // Video opened from the browser or suggestions.
         // In this case remove all next items.
-        trimPlaylist();
         stripPrevItem();
+        persistQueue();
     }
 
     public void remove(Video video) {
@@ -139,6 +184,8 @@ public class Playlist {
             if (mCurrentIndex >= mPlaylist.size()) {
                 mCurrentIndex = mPlaylist.size() - 1;
             }
+
+            persistQueue();
         }
     }
 
@@ -221,6 +268,8 @@ public class Playlist {
             add(video);
             mCurrentIndex = mPlaylist.size() - 1;
         }
+
+        persistQueue();
     }
 
     public Video getCurrent() {
@@ -275,20 +324,7 @@ public class Playlist {
         if (fromIndex > 0 && fromIndex < size) {
             //mPlaylist = mPlaylist.subList(0, fromIndex);
             mPlaylist.subList(fromIndex, size).clear();
-        }
-    }
-
-    /**
-     * Trim playlist if one exceeds needed size or current element not last in the list
-     */
-    private void trimPlaylist() {
-        int size = mPlaylist.size();
-        boolean playlistTooBig = size > mPlaylistMaxSize;
-
-        if (playlistTooBig) {
-            int toIndex = size - mPlaylistMaxSize;
-            mPlaylist.subList(0, toIndex).clear();
-            mCurrentIndex -= toIndex;
+            persistQueue();
         }
     }
 
@@ -343,5 +379,76 @@ public class Playlist {
         // Replace if exists. Item may be cloned.
         mSyncedItems.remove(origin);
         mSyncedItems.add(origin);
+    }
+
+    /**
+     * NEWTUBE(issue #113): load the persisted queue for the current profile. A corrupt or
+     * older payload is ignored rather than throwing at startup.
+     */
+    private void restoreQueue() {
+        if (mContext == null) {
+            return;
+        }
+
+        String data = AppPrefs.instance(mContext).getProfileData(QUEUE_DATA);
+        List<Video> restored = new ArrayList<>();
+        int restoredIndex = -1;
+
+        if (data != null) {
+            try {
+                JSONObject root = new JSONObject(data);
+                JSONArray items = root.optJSONArray(JSON_ITEMS);
+                if (items != null) {
+                    for (int i = 0; i < items.length(); i++) {
+                        Video video = Video.fromString(items.optString(i, null));
+                        if (video != null) {
+                            restored.add(video);
+                        }
+                    }
+                }
+                restoredIndex = root.optInt(JSON_INDEX, -1);
+            } catch (JSONException e) {
+                Log.e(TAG, "Can't restore the playback queue: " + e.getMessage());
+            }
+        }
+
+        // Never persist while swapping the backing list (the profile key already points at the
+        // profile whose data we're reading).
+        mRestoring = true;
+        try {
+            mPlaylist.clear();
+            mPlaylist.addAll(restored);
+            mCurrentIndex = restoredIndex >= 0 && restoredIndex < mPlaylist.size()
+                    ? restoredIndex : (mPlaylist.isEmpty() ? -1 : mPlaylist.size() - 1);
+        } finally {
+            mRestoring = false;
+        }
+        mSyncedItems.clear();
+    }
+
+    /**
+     * NEWTUBE(issue #113): write the queue for the current profile. Called after every mutation;
+     * the payload is a compact JSON array of the same {@link Video} specs the watch-state history
+     * uses, plus the current index so reopening the app resumes in place.
+     */
+    private void persistQueue() {
+        if (mContext == null || mRestoring) {
+            return;
+        }
+
+        try {
+            JSONArray items = new JSONArray();
+            for (Video video : mPlaylist) {
+                if (video != null) {
+                    items.put(video.toString());
+                }
+            }
+            JSONObject root = new JSONObject();
+            root.put(JSON_ITEMS, items);
+            root.put(JSON_INDEX, mCurrentIndex);
+            AppPrefs.instance(mContext).setProfileData(QUEUE_DATA, root.toString());
+        } catch (JSONException e) {
+            Log.e(TAG, "Can't persist the playback queue: " + e.getMessage());
+        }
     }
 }

@@ -16,12 +16,14 @@ import androidx.recyclerview.widget.RecyclerView;
 import androidx.swiperefreshlayout.widget.SwipeRefreshLayout;
 
 import com.google.android.material.button.MaterialButton;
+import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import com.google.android.material.snackbar.Snackbar;
 import com.liskovsoft.smartyoutubetv2.common.app.models.data.Video;
 import com.liskovsoft.smartyoutubetv2.common.app.models.data.VideoGroup;
 import com.liskovsoft.smartyoutubetv2.common.app.models.playback.QueuePlaybackMode;
 import com.liskovsoft.smartyoutubetv2.common.app.presenters.ChannelUploadsPresenter;
 import com.liskovsoft.smartyoutubetv2.common.app.views.ChannelUploadsView;
+import com.liskovsoft.smartyoutubetv2.common.misc.MediaServiceManager;
 import com.liskovsoft.smartyoutubetv2.common.utils.LoadFailure;
 import com.liskovsoft.smartyoutubetv2.tv.R;
 import com.newtube.mobile.ui.browse.VideoCardAdapter;
@@ -222,6 +224,11 @@ public class MobileChannelUploadsActivity extends MobileActivity
             public void onShuffle() {
                 shuffle();
             }
+
+            @Override
+            public void onRemoveWatched() {
+                removeWatched();
+            }
         });
 
         mLoadMoreFooter = new LoadMoreFailureAdapter(this::retryLoadMore);
@@ -417,6 +424,62 @@ public class MobileChannelUploadsActivity extends MobileActivity
 
         mPlayAllButton.setVisibility(hasContext && !hasHeader ? View.VISIBLE : View.GONE);
         mHeaderAdapter.setActionsEnabled(hasContext);
+        mHeaderAdapter.setRemoveWatchedEnabled(hasHeader && countWatched() > 0);
+    }
+
+    /** NEWTUBE(issue #148): rows the user has finished (90%+), the bulk-action's candidates. */
+    private int countWatched() {
+        int count = 0;
+        for (Video video : mVideos) {
+            if (video != null && video.hasVideo() && video.percentWatched >= 90) {
+                count++;
+            }
+        }
+        return count;
+    }
+
+    /**
+     * NEWTUBE(issue #148): "Remove watched videos" for the playlist page - one confirmation, then
+     * one removal per watched row. Uses the playlist id of the card that opened this page, so it
+     * works for Watch later ("WL") and the user's own playlists alike.
+     */
+    private void removeWatched() {
+        Video opener = mPresenter != null ? mPresenter.getChannel() : null;
+        String playlistId = opener != null ? opener.getPlaylistId() : null;
+
+        if (playlistId == null) {
+            return;
+        }
+
+        List<Video> watched = new ArrayList<>();
+        for (Video video : mVideos) {
+            if (video != null && video.hasVideo() && video.percentWatched >= 90) {
+                watched.add(video);
+            }
+        }
+
+        if (watched.isEmpty()) {
+            Snackbar.make(findViewById(android.R.id.content),
+                    R.string.mobile_playlist_remove_watched_none, Snackbar.LENGTH_SHORT).show();
+            return;
+        }
+
+        new MaterialAlertDialogBuilder(this)
+                .setTitle(R.string.mobile_playlist_remove_watched_title)
+                .setMessage(getString(R.string.mobile_playlist_remove_watched_message, watched.size()))
+                .setNegativeButton(android.R.string.cancel, null)
+                .setPositiveButton(R.string.mobile_playlist_remove, (dialog, which) -> {
+                    for (Video video : watched) {
+                        MediaServiceManager.instance().removeFromPlaylist(video, playlistId);
+                        mVideos.remove(video);
+                    }
+                    mAdapter.submitList(new ArrayList<>(mVideos));
+                    updatePlayAllVisibility();
+                    Snackbar.make(findViewById(android.R.id.content),
+                            getString(R.string.mobile_playlist_remove_watched_done, watched.size()),
+                            Snackbar.LENGTH_SHORT).show();
+                })
+                .show();
     }
 
     private boolean hasPlaylistItem() {
