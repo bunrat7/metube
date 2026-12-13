@@ -469,6 +469,23 @@
     <string name="mobile_about_share_text">NewTube — a YouTube client for phones, built on SmartTube: %1$s</string>
     <string name="mobile_about_repo_url" translatable="false">https://github.com/aleixrodriala/newtube</string>
     <string name="mobile_about_site_url" translatable="false">https://newtube.org/</string>
+    <!-- NEWTUBE(issue #178): sleep timer in the player (top-bar clock button + More row). -->
+    <string name="mobile_sleep_title">Sleep timer</string>
+    <string name="mobile_sleep_summary_active">Pauses at %1$s</string>
+    <string name="mobile_sleep_summary_end_of_video">Pauses when this video ends</string>
+    <string name="mobile_sleep_summary_off">Off</string>
+    <string name="mobile_sleep_minutes">%1$d minutes</string>
+    <string name="mobile_sleep_five_min">5 min</string>
+    <string name="mobile_sleep_two_hours">2 hours</string>
+    <string name="mobile_sleep_start">Start</string>
+    <string name="mobile_sleep_end_of_video">End of video</string>
+    <string name="mobile_sleep_turn_off">Turn off</string>
+    <string name="mobile_sleep_status">Pause playback after %1$d minutes</string>
+    <string name="mobile_sleep_started">Sleep timer: %1$d minutes</string>
+    <string name="mobile_sleep_started_end_of_video">Sleep timer: this video only</string>
+    <string name="mobile_sleep_canceled">Sleep timer off</string>
+    <string name="mobile_sleep_button">Sleep timer</string>
+
     <!-- Experimental SABR playback (was strings_sabr.xml) -->
     <string name="sabr_vod_option">Prefer SABR even when links work (experimental; next VOD)</string>
     <string name="sabr_vod_stopped">Experimental SABR playback stopped. Tap play to retry, or disable SABR in Settings.</string>

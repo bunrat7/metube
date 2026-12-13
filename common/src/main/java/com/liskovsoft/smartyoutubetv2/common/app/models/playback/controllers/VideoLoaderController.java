@@ -33,6 +33,8 @@ import com.liskovsoft.smartyoutubetv2.common.utils.Utils;
 
 import io.reactivex.rxjava3.disposables.Disposable;
 
+import java.util.List;
+
 public class VideoLoaderController extends BasePlayerController {
     private static final String TAG = VideoLoaderController.class.getSimpleName();
     private static final int MIN_SHUFFLE_SIZE = 30;
@@ -286,6 +288,16 @@ public class VideoLoaderController extends BasePlayerController {
             return;
         }
 
+        // NEWTUBE(sleep-timer): "When this video ends" holds the player on the finished video
+        // instead of advancing (autoplay / playlist / loop). Cancel once so the next tap resumes.
+        if (getPlayerData().isSleepTimerAtVideoEnd()) {
+            getPlayerData().cancelSleepTimer();
+            getPlayer().setPlayWhenReady(false);
+            getPlayer().showOverlay(true);
+            Helpers.enableScreensaver(getActivity());
+            return;
+        }
+
         // Stop the playback if the user is browsing options or reading comments
         int playbackMode = getPlaybackMode();
         if (getAppDialogPresenter().isDialogShown() && !getAppDialogPresenter().isOverlay() && playbackMode != PlayerConstants.PLAYBACK_MODE_ONE) {
@@ -403,7 +415,21 @@ public class VideoLoaderController extends BasePlayerController {
             return;
         }
 
-        float sleepHours = getPlayerData().getSleepTimerHours();
+        PlayerData playerData = getPlayerData();
+
+        // NEWTUBE(sleep-timer): the quick-access timer (player clock button / More -> Sleep timer)
+        // is a live wall-clock deadline; a due timer pauses exactly once and clears itself.
+        if (playerData.isSleepTimerDue()) {
+            playerData.cancelSleepTimer();
+            getPlayer().setPlayWhenReady(false);
+            getPlayer().showOverlay(true);
+            Helpers.enableScreensaver(getActivity());
+            MessageHelpers.showMessage(getContext(), R.string.player_sleep_timer);
+            return;
+        }
+
+        // Legacy automatic timer: pause this long after the video opened (Settings default).
+        float sleepHours = playerData.getSleepTimerHours();
         if (sleepHours > 0 && System.currentTimeMillis() - mSleepTimerStartMs > sleepHours * 60 * 60 * 1_000) {
             getPlayer().setPlayWhenReady(false);
             getPlayer().setTitle(getContext().getString(R.string.player_sleep_timer)
@@ -612,7 +638,7 @@ public class VideoLoaderController extends BasePlayerController {
         } else if (acceptAdaptiveFormats(formatInfo) && formatInfo.containsDashFormats()) {
             Log.d(TAG, "Loading regular video in dash format...");
 
-            if (getPlayerTweaksData().isHighBitrateFormatsEnabled() && formatInfo.hasExtendedHlsFormats()) {
+            if (getPlayerTweaksData().isHighBitrateFormatsEnabled() && hasExtendedHlsFormats(formatInfo)) {
                 player.openMerged(formatInfo, formatInfo.getHlsManifestUrl());
             } else {
                 player.openDash(formatInfo);
@@ -1136,6 +1162,49 @@ public class VideoLoaderController extends BasePlayerController {
                 && !formatInfo.isLive()
                 && acceptAdaptiveFormats(formatInfo)
                 && formatInfo.containsDashFormats()
-                && !(getPlayerTweaksData().isHighBitrateFormatsEnabled() && formatInfo.hasExtendedHlsFormats());
+                && !(getPlayerTweaksData().isHighBitrateFormatsEnabled() && hasExtendedHlsFormats(formatInfo));
+    }
+
+    /**
+     * NEWTUBE(issue #65): the phone-side replacement for {@code
+     * MediaItemFormatInfo.hasExtendedHlsFormats()}. The engine's version only returned true when
+     * the FIRST adaptive format was labelled exactly "1080p", but the phone's winning client often
+     * lists 2160p/1440p first (or an audio format). That made the High bitrate setting a no-op -
+     * exactly where extended HLS exists for the 1440p/2160p ladder. This asks the answer directly:
+     * does it carry an HLS manifest and at least one 1080p-or-better adaptive video format?
+     */
+    private static boolean hasExtendedHlsFormats(MediaItemFormatInfo formatInfo) {
+        return !formatInfo.isLive()
+                && formatInfo.getHlsManifestUrl() != null
+                && hasFullHdAdaptiveFormat(formatInfo);
+    }
+
+    private static boolean hasFullHdAdaptiveFormat(MediaItemFormatInfo formatInfo) {
+        List<MediaFormat> formats = formatInfo.getAdaptiveFormats();
+        if (formats == null || formats.isEmpty()) {
+            return false;
+        }
+
+        for (MediaFormat format : formats) {
+            if (format == null) {
+                continue;
+            }
+            String mimeType = format.getMimeType();
+            if (mimeType != null && !mimeType.startsWith("video/")) {
+                continue;
+            }
+            if (format.getHeight() >= 1080) {
+                return true;
+            }
+            String label = format.getQualityLabel();
+            if (label != null && (label.endsWith("1080p")
+                    || label.endsWith("1440p")
+                    || label.endsWith("2160p")
+                    || label.endsWith("4320p"))) {
+                return true;
+            }
+        }
+
+        return false;
     }
 }

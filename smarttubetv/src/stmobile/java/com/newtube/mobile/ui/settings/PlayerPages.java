@@ -22,6 +22,7 @@ import com.liskovsoft.smartyoutubetv2.common.prefs.DeArrowData;
 import com.liskovsoft.smartyoutubetv2.common.prefs.GeneralData;
 import com.liskovsoft.smartyoutubetv2.common.prefs.NetworkData;
 import com.liskovsoft.smartyoutubetv2.common.prefs.PlayerData;
+import com.newtube.mobile.prefs.MeTubePrefs;
 import com.liskovsoft.smartyoutubetv2.common.prefs.PlayerTweaksData;
 import com.liskovsoft.smartyoutubetv2.common.prefs.SponsorBlockData;
 import com.liskovsoft.smartyoutubetv2.common.proxy.WebProxyDialog;
@@ -134,6 +135,14 @@ final class PlayerPages {
                 tweaks::isAudioTimeStretchingEnabled, tweaks::setAudioTimeStretchingEnabled));
 
         rows.add(sleepTimer(context, playerData));
+
+        // NEWTUBE(privacy): the cast ("screenshare") button is hidden by default; Settings can
+        // bring it back. It only ever appears when this is off.
+        MeTubePrefs meTubePrefs = MeTubePrefs.instance(context);
+        rows.add(SettingsRow.toggle(context.getString(R.string.mobile_settings_cast_button),
+                context.getString(R.string.mobile_settings_cast_button_summary),
+                () -> !meTubePrefs.isCastButtonHidden(),
+                shown -> meTubePrefs.setCastButtonHidden(!shown)));
 
         rows.add(SettingsRow.toggle(context.getString(R.string.mobile_settings_audio_focus),
                 context.getString(R.string.mobile_settings_audio_focus_summary),
@@ -336,22 +345,31 @@ final class PlayerPages {
         playerData.setFormat(format);
     }
 
-    /** The phone's best preset at a height: 60 fps first, then VP9 > AV1 > AVC, SDR only. */
+    /** The phone's best preset at a height: 60 fps first, then VP9 > AV1 > AVC. SDR preferred,
+     *  but a device whose only 1440p/2160p decode path is HDR still gets that rung (issue #65) -
+     *  otherwise the top of the quality list was missing exactly where it mattered. */
     private static VideoPreset bestPreset(int height) {
         VideoPreset best = null;
         int bestScore = -1;
+        VideoPreset hdrFallback = null;
+        int hdrScore = -1;
         for (VideoPreset preset : AppDataSourceManager.instance().getVideoPresets()) {
-            if (preset.getHeight() != height || preset.name.contains("hdr") || !Utils.isPresetSupported(preset)) {
+            if (preset.getHeight() != height || !Utils.isPresetSupported(preset)) {
                 continue;
             }
             int score = (preset.name.contains("60fps") ? 10 : 0)
                     + (preset.isVP9Preset() ? 3 : preset.isAV1Preset() ? 2 : 1);
-            if (score > bestScore) {
+            if (preset.name.contains("hdr")) {
+                if (score > hdrScore) {
+                    hdrScore = score;
+                    hdrFallback = preset;
+                }
+            } else if (score > bestScore) {
                 bestScore = score;
                 best = preset;
             }
         }
-        return best;
+        return best != null ? best : hdrFallback;
     }
 
     private static String resolutionName(int height) {

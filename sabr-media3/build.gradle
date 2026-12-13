@@ -31,7 +31,21 @@ dependencies {
 
 // Same pinned compiler as the isolated proof. Generated classes are build artifacts only.
 configurations { sabrProtoc }
-dependencies { sabrProtoc 'com.google.protobuf:protoc:3.22.3:linux-x86_64@exe' }
+// NEWTUBE(build): pick the pinned compiler's archive for the HOST, not just Linux. The Linux
+// classifier made every Windows/macOS checkout fail at :sabr-media3:generateSabrProto with
+// "Cannot run program ... protoc-3.22.3-linux-x86_64.exe" (an .exe that is really an ELF binary).
+def protocClassifier = {
+    def osName = System.getProperty('os.name').toLowerCase(Locale.ROOT)
+    def osArch = System.getProperty('os.arch').toLowerCase(Locale.ROOT)
+    if (osName.contains('windows')) {
+        return 'windows-x86_64'
+    }
+    if (osName.contains('mac')) {
+        return osArch.contains('aarch64') ? 'osx-aarch_64' : 'osx-x86_64'
+    }
+    return 'linux-x86_64'
+}()
+dependencies { sabrProtoc "com.google.protobuf:protoc:3.22.3:${protocClassifier}@exe" }
 def protoRoot = file('src/main/proto')
 def generatedJava = layout.buildDirectory.dir('generated/sabr/java')
 abstract class GenerateSabrProto extends Exec {
