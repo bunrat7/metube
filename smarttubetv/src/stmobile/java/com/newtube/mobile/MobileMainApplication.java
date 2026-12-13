@@ -167,6 +167,10 @@ public class MobileMainApplication extends MainApplication {
         // global exception handler and every other View->Activity mapping.
         super.onCreate();
 
+        // NEWTUBE(issue #113): restore the persisted playback queue (per profile) and keep it
+        // saved from now on - "Play next"/"Add to queue" used to disappear on app restart.
+        com.liskovsoft.smartyoutubetv2.common.app.models.data.Playlist.instance().init(this);
+
         // Release-visible launch milestones + the "first frame drawn" hook used below.
         LaunchMilestones.install(this);
 

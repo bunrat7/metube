@@ -555,8 +555,7 @@ public class MediaServiceManager implements OnAccountChange {
         addRemoveFromWatchLaterPlaylist(video, false);
     }
 
-    public void addRemoveFromWatchLaterPlaylist(Video video, boolean isAdd) {
-        if (video == null || !mSignInService.isSigned()) {
+    public void addRemoveFromWatchLaterPlaylist(Video video, boolean isAdd) {        if (video == null || !mSignInService.isSigned()) {
             return;
         }
 
@@ -579,6 +578,24 @@ public class MediaServiceManager implements OnAccountChange {
                             Log.e(TAG, "Get playlists error: %s", error.getMessage());
                         }
                 );
+    }
+
+    /**
+     * NEWTUBE(issue #148): remove one video from an arbitrary own playlist (the Watch later page's
+     * "Remove watched videos" walks the loaded list). "WL" resolves through the special playlist,
+     * whose real id comes from the API rather than the page's marker.
+     */
+    public void removeFromPlaylist(Video video, String playlistId) {
+        if (video == null || playlistId == null || !mSignInService.isSigned()) {
+            return;
+        }
+
+        if ("WL".equals(playlistId)) {
+            removeFromWatchLaterPlaylist(video);
+            return;
+        }
+
+        RxHelper.execute(mItemService.removeFromPlaylistObserve(playlistId, video.videoId));
     }
 
     public void addAccountListener(AccountChangeListener listener) {
