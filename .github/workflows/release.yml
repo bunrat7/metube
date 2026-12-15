@@ -5,7 +5,7 @@ name: Build release
 # draft stays a manual step, and publishing is what starts the VirusTotal scan.
 #
 # The attestation lets anyone check that an APK was built here, from the tagged source:
-#   gh attestation verify NewTube_<version>_arm64-v8a.apk -R aleixrodriala/newtube
+#   gh attestation verify NewTube_<version>_arm64-v8a.apk -R bunrat7/metube
 #
 # The signing key only exists in the `release` environment's secrets, which only `main` and
 # `v*` tags can use: RELEASE_KEYSTORE_BASE64 (the .jks file, base64), RELEASE_KEYSTORE_PASSWORD,
@@ -47,8 +47,9 @@ jobs:
       attestations: write
     env:
       TAG: ${{ github.ref_type == 'tag' && github.ref_name || '' }}
-      # SHA-256 of the certificate every NewTube release has been signed with.
-      EXPECTED_CERT: 2ef99d76edfad988ad17cdee8ba18c634e230fe1e3cb1fdc6cdb0249370a36c9
+      # SHA-256 digest of the certificate every MeTube release is signed with (the fork's own
+      # release key, generated for this fork; its base64 .jks is a `release` env secret).
+      EXPECTED_CERT: e1ef4d358905a6f4788ff1bb89a3b82f55d058bc1680fe9aeb67ff01ebccb60a
       NDK_VERSION: 21.0.6113669   # smarttubetv/build.gradle ndkVersion (strips the .so files)
       CMDLINE_TOOLS_VERSION: "23.0"   # profgen; F-Droid's recipe installs the same version
     steps:
