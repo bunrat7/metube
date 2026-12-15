@@ -4,6 +4,38 @@ Cambios visibles para el usuario, en español. El historial completo de
 versiones anteriores está en [CHANGELOG.md](CHANGELOG.md) (en inglés).
 
 
+## 1.18.0 — 15-12-2026 — Edición del fork MeTube
+
+El primer lanzamiento del fork de bunrat7: un perfil de invitado, una página de
+canal más completa y controles de privacidad sobre NewTube.
+
+### Nuevo
+
+- **Modo invitado.** Navega, ve vídeos, guarda el historial, Ver más tarde,
+  seguimientos locales y listas locales sin una cuenta de YouTube. Los datos del
+  invitado quedan solo en el teléfono y se conservan al entrar y salir de una
+  cuenta; en la página de vídeo, los "me gusta" se ponen grises y el control del
+  canal dice "Seguir" en vez de "Suscribirse".
+- **Cola de reproducción sin límite.** La cola ya no tiene tope y se conserva
+  por perfil, sobreviviendo a un reinicio.
+- **Descargar subtítulos.** Guarda los subtítulos de un vídeo (incluidas las
+  pistas auto-traducidas) para verlos sin conexión, junto con el vídeo.
+- **Página de canal con cabecera.** El banner, el avatar, el nombre y el
+  número de suscriptores de un canal, con un control de Seguir/Suscribirse y una
+  campana de notificaciones.
+- **Quitar vistos automáticamente.** Un interruptor opcional que saca un vídeo
+  de Ver más tarde al terminarlo.
+- **Interruptores de privacidad.** Bloquea la telemetría, quita los parámetros de
+  seguimiento de los enlaces compartidos, controla el informe del historial de
+  visionado y quita los vídeos vistos automáticamente. La app sigue usando los
+  servidores propios de YouTube.
+- **Temporizador de sueño de acceso rápido, relleno por defecto del audio,
+  corrección del bitrate alto, control de reproducción oculto y manejador de
+  enlaces por defecto.**
+- **Lanzador con nueva imagen.** El icono y el nombre de la app están re-
+  etiquetados (MeTube), con un modo de camuflaje opcional que muestra un
+  lanzador con aspecto de YouTube.
+
 ## 1.17.1 — 22-10-2026 — Edición Pepe Viyuela
 
 "Algo tropieza con la silla, se levanta, y la calidad sigue donde la dejaste."

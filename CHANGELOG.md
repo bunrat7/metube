@@ -2,6 +2,33 @@
 
 All notable user-facing changes to NewTube, the phone app built on SmartTube.
 
+## 1.18.0 — 2026-12-15 — MeTube fork edition
+
+First release of the bunrat7 fork: a guest profile, a beefier channel page,
+and privacy controls on top of upstream NewTube.
+
+### New
+
+- **Guest mode.** Browse, watch, keep history, Watch later, local follows
+  and local playlists with no YouTube account. Guest data lives only on the
+  phone and survives signing in and out; on the watch page, likes are greyed
+  and the channel control reads Follow instead of Subscribe.
+- **Unlimited playback queue.** The queue is no longer capped and is kept
+  per profile, surviving a restart.
+- **Download subtitles.** Save a video's subtitles (including
+  auto-translated tracks) for offline playback along with the video.
+- **Channel page with a header.** A channel's banner, avatar, name and
+  subscriber count, with a Follow/Subscribe control and a notification bell.
+- **Auto-remove watched.** Opt-in switch that takes a finished video off
+  Watch later.
+- **Privacy switches.** Block telemetry, strip tracking parameters from
+  shared links, gate watch-history reporting, and auto-remove watched
+  videos. The app still uses YouTube's own servers.
+- **Quick-access sleep timer, audio default fallback, high-bitrate fix,
+  hidden cast control and default link handler.**
+- **Rebranded launcher.** The app icon and name are rebranded (MeTube), with
+  an optional camouflage mode that shows a YouTube-looking launcher.
+
 ## 1.17.1 — 2026-10-22 — Pepe Viyuela Edition
 
 "Something trips over a chair, gets back up, and your quality is still where

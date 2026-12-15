@@ -16,12 +16,16 @@ newest few versions. Usage (release.yml runs it on the built APKs):
 """
 import argparse
 import json
+import os
 import pathlib
 import re
 import sys
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
-REPO = "aleixrodriala/newtube"
+# The APK download links must point at the repo that builds them. GitHub Actions sets
+# GITHUB_REPOSITORY (owner/repo), so a fork's build serves its own release files; the upstream
+# name is only the local/dev fallback.
+REPO = os.environ.get("GITHUB_REPOSITORY", "aleixrodriala/newtube")
 # x86_64 and anything else get the universal APK (arm64-v8a + armeabi-v7a), the README's "not sure"
 # file: x86_64 devices run it through ARM translation. One without translation had no release APK
 # to install in the first place (the x86 one runs only where 32-bit x86 is also supported).
