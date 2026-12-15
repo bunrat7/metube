@@ -19,6 +19,7 @@ import com.liskovsoft.smartyoutubetv2.common.app.presenters.base.BasePresenter;
 import com.liskovsoft.smartyoutubetv2.common.app.presenters.dialogs.AccountSelectionPresenter;
 import com.liskovsoft.smartyoutubetv2.common.app.presenters.dialogs.AppUpdatePresenter;
 import com.liskovsoft.smartyoutubetv2.common.app.presenters.dialogs.menu.VideoMenuPresenter.VideoMenuCallback;
+import com.liskovsoft.smartyoutubetv2.common.misc.GuestLibrary;
 import com.liskovsoft.smartyoutubetv2.common.misc.PhoneUi;
 import com.liskovsoft.smartyoutubetv2.common.misc.MediaServiceManager;
 import com.liskovsoft.smartyoutubetv2.common.prefs.GeneralData;
@@ -400,6 +401,16 @@ public abstract class BaseMenuPresenter extends BasePresenter<Void> {
                 getContext().getString(R.string.playlist_name_hint),
                 null,
                 newValue -> {
+                    if (MediaServiceManager.instance().isGuestMode()) {
+                        String playlistId = GuestLibrary.instance().createPlaylist(newValue);
+                        if (video.hasVideo()) {
+                            GuestLibrary.instance().addToPlaylist(playlistId, video);
+                            MessageHelpers.showMessage(getContext(), getContext().getString(R.string.saved_to_playlists));
+                        } else {
+                            BrowsePresenter.instance(getContext()).refresh();
+                        }
+                        return true;
+                    }
                     MediaItemService manager = YouTubeMediaItemService.instance();
                     MediaItem mediaItem = null;
                     if (video.hasVideo()) {
@@ -480,6 +491,13 @@ public abstract class BaseMenuPresenter extends BasePresenter<Void> {
                 getContext().getString(R.string.rename_playlist),
                 video.getTitle(),
                 newValue -> {
+                    if (MediaServiceManager.instance().isGuestMode()) {
+                        GuestLibrary.instance().renamePlaylist(video.getPlaylistId(), newValue);
+                        video.title = newValue;
+                        BrowsePresenter.instance(getContext()).syncItem(video);
+                        BrowsePresenter.instance(getContext()).refresh();
+                        return true;
+                    }
                     MediaItemService manager = YouTubeMediaItemService.instance();
                     Observable<Void> action = manager.renamePlaylistObserve(video.getPlaylistId(), newValue);
                     RxHelper.execute(

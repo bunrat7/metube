@@ -167,6 +167,11 @@ public class MobileMainApplication extends MainApplication {
         // global exception handler and every other View->Activity mapping.
         super.onCreate();
 
+        // MeTube(fork): sync the phone privacy policy switches before any playback/analytics call.
+        com.newtube.mobile.prefs.MeTubePrefs.instance(this);
+        // MeTube(fork): keep the launcher alias (MeTube vs cosmetic YouTube camouflage) in sync.
+        LauncherBranding.apply(this);
+
         // NEWTUBE(issue #113): restore the persisted playback queue (per profile) and keep it
         // saved from now on - "Play next"/"Add to queue" used to disappear on app restart.
         com.liskovsoft.smartyoutubetv2.common.app.models.data.Playlist.instance().init(this);

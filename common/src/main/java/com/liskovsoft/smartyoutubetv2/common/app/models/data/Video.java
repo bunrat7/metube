@@ -969,6 +969,10 @@ public final class Video {
         return durationMs;
     }
 
+    public void setDurationMs(long durationMs) {
+        this.durationMs = durationMs;
+    }
+
     public long getPositionMs() {
         if (startTimeSeconds > 0) {
             return startTimeSeconds * 1_000L;

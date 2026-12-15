@@ -479,6 +479,11 @@
     <string name="add_video_to_new_playlist">New playlist</string>
     <string name="cant_delete_empty_playlist">Can\'t delete empty playlist</string>
     <string name="playlist">Playlist</string>
+    <string name="guest_watch_later">Watch later</string>
+    <plurals name="guest_video_count">
+        <item quantity="one">%d video</item>
+        <item quantity="other">%d videos</item>
+    </plurals>
     <string name="rename_playlist">Rename playlist</string>
     <string name="cant_rename_empty_playlist">Can\'t rename empty playlist</string>
     <string name="cant_rename_foreign_playlist">Can\'t rename foreign playlist</string>
@@ -803,4 +808,12 @@
         <item quantity="one">%s second</item>
         <item quantity="other">%s seconds</item>
     </plurals>
+    <!-- MeTube(fork, issue #119): guest mode uses Follow/Following wording instead of Subscribe. -->
+    <string name="follow_channel">Follow</string>
+    <string name="following">Following</string>
+    <string name="unfollow_channel">Unfollow</string>
+    <string name="followed_channel_name">Following %s</string>
+    <string name="unfollowed_channel_name">Unfollowed %s</string>
+    <string name="follow_failed">Couldn\'t follow. Try again.</string>
+    <string name="unfollow_failed">Couldn\'t unfollow. Try again.</string>
 </resources>

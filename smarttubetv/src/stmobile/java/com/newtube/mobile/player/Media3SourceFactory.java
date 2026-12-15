@@ -986,9 +986,15 @@ public class Media3SourceFactory {
                 new androidx.media3.extractor.text.DefaultSubtitleParserFactory();
         for (com.liskovsoft.mediaserviceinterfaces.data.MediaSubtitle subtitle : formatInfo.getSubtitles()) {
             if (subtitle == null || subtitle.getBaseUrl() == null) continue;
+            String subtitleLabel = subtitle.getName();
+            // NEWTUBE(#188): tag auto-translated tracks so the captions sheet can group them.
+            if (subtitle.getBaseUrl().contains("tlang=")) {
+                subtitleLabel = com.liskovsoft.smartyoutubetv2.common.exoplayer.selector.track.SubtitleTrack
+                        .markTranslated(subtitleLabel);
+            }
             androidx.media3.common.Format format = new androidx.media3.common.Format.Builder()
                     .setId(subtitle.getVssId()).setSampleMimeType(subtitle.getMimeType())
-                    .setLanguage(subtitle.getLanguageCode()).setLabel(subtitle.getName()).build();
+                    .setLanguage(subtitle.getLanguageCode()).setLabel(subtitleLabel).build();
             if (!parsers.supportsFormat(format)) continue;
             // Stock Media3 sidecar extraction, lazy until selected. Text is NOT handed to a
             // container chunk extractor (the null-wrapper failure in the legacy SABR module).

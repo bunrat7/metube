@@ -39,6 +39,7 @@ import com.liskovsoft.smartyoutubetv2.common.exoplayer.selector.FormatItem;
 import com.liskovsoft.smartyoutubetv2.common.exoplayer.selector.FormatItem.VideoPreset;
 import com.liskovsoft.smartyoutubetv2.common.misc.PhoneBackgroundMode;
 import com.liskovsoft.smartyoutubetv2.common.misc.PhoneUi;
+import com.liskovsoft.smartyoutubetv2.common.misc.GuestLibrary;
 import com.liskovsoft.smartyoutubetv2.common.misc.AppDataSourceManager;
 import com.liskovsoft.smartyoutubetv2.common.misc.MediaServiceManager;
 import com.liskovsoft.smartyoutubetv2.common.misc.MotherActivity;
@@ -1088,6 +1089,13 @@ public class AppDialogUtil {
             return;
         }
 
+        if (MediaServiceManager.instance().isGuestMode()) {
+            // MeTube(fork, issue #119): guest playlists live in the local profile.
+            List<PlaylistInfo> infos = GuestLibrary.instance().getPlaylistInfos(video.videoId, null);
+            showAddToPlaylistDialog(context, video, callback, infos, null);
+            return;
+        }
+
         MediaItemService itemManager = YouTubeMediaItemService.instance();
 
         Disposable playlistsInfoAction = itemManager.getPlaylistsInfoObserve(video.videoId)
@@ -1137,6 +1145,13 @@ public class AppDialogUtil {
                             context.getString(R.string.playlist_name_hint),
                             null,
                             newValue -> {
+                                if (MediaServiceManager.instance().isGuestMode()) {
+                                    String id = GuestLibrary.instance().createPlaylist(newValue);
+                                    GuestLibrary.instance().addToPlaylist(id, video);
+                                    BrowsePresenter.instance(context).onPlaylistEdited();
+                                    MessageHelpers.showMessage(context, R.string.saved_to_playlists);
+                                    return true;
+                                }
                                 MediaItem mediaItem = video.mediaItem != null ? video.mediaItem : SimpleMediaItem.from(video);
                                 RxHelper.execute(
                                         YouTubeMediaItemService.instance().createPlaylistObserve(newValue, mediaItem),
@@ -1159,6 +1174,8 @@ public class AppDialogUtil {
                     (item) -> {
                         if (playlistInfo instanceof YouTubePlaylistInfo) {
                             ((YouTubePlaylistInfo) playlistInfo).setSelected(item.isSelected());
+                        } else if (playlistInfo instanceof GuestLibrary.GuestPlaylistInfo) {
+                            ((GuestLibrary.GuestPlaylistInfo) playlistInfo).setSelected(item.isSelected());
                         }
                         addRemoveFromPlaylist(context, video, callback, playlistInfo.getPlaylistId(), item.isSelected());
                         GeneralData.instance(context).setLastPlaylistId(playlistInfo.getPlaylistId());
@@ -1173,6 +1190,20 @@ public class AppDialogUtil {
 
     private static void addRemoveFromPlaylist(Context context, Video video, VideoMenuCallback callback, String playlistId, boolean add) {
         if (video == null) {
+            return;
+        }
+
+        if (MediaServiceManager.instance().isGuestMode()) {
+            GuestLibrary guestLibrary = GuestLibrary.instance();
+            if (add) {
+                guestLibrary.addToPlaylist(playlistId, video);
+            } else {
+                if (callback != null && Helpers.equals(video.playlistId, playlistId)) {
+                    callback.onItemAction(video, VideoMenuCallback.ACTION_REMOVE_FROM_PLAYLIST);
+                }
+                guestLibrary.removeFromPlaylist(playlistId, video.videoId);
+            }
+            BrowsePresenter.instance(context).onPlaylistEdited();
             return;
         }
 

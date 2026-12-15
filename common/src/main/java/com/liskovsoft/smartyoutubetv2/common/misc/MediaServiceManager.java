@@ -121,6 +121,14 @@ public class MediaServiceManager implements OnAccountChange {
         return sInstance;
     }
 
+    /**
+     * MeTube(fork, issue #119): guest/anonymous mode means no YouTube account is signed in.
+     * Everything that would touch the account is handled locally by {@link GuestLibrary}.
+     */
+    public boolean isGuestMode() {
+        return !mSignInService.isSigned();
+    }
+
     public void loadMetadata(MediaItem mediaItem, OnMetadata onMetadata) {
         loadMetadata(mediaItem, onMetadata, null, null);
     }
@@ -401,6 +409,11 @@ public class MediaServiceManager implements OnAccountChange {
         }
     }
 
+    public static boolean isGuestPlaylist(String playlistId) {
+        return playlistId != null && (GuestLibrary.WATCH_LATER_ID.equals(playlistId)
+                || playlistId.startsWith(GuestLibrary.PLAYLIST_PREFIX));
+    }
+
     public void loadPlaylists(Video item, OnMediaGroup onPlaylistGroup) {
         if (item == null) {
             return;
@@ -501,13 +514,26 @@ public class MediaServiceManager implements OnAccountChange {
     }
 
     public void enableHistory(boolean enable) {
-        if (enable) { // don't disable history for other clients
+        if (enable && !ForkPolicy.isTelemetryBlocked() && ForkPolicy.isWatchHistoryReportingEnabled()
+                && !isGuestMode()) { // don't disable history for other clients
             RxHelper.runAsyncUser(() -> mContentService.enableHistory(true));
         }
     }
 
     public void clearHistory(Context context, Runnable onFinish) {
-        RxHelper.runAsyncUser(mContentService::clearHistory, onFinish);
+        if (isGuestMode()) {
+            GuestLibrary.instance().clearHistory();
+            VideoStateService.instance(context).clear();
+            if (onFinish != null) {
+                onFinish.run();
+            }
+            return;
+        }
+        if (!ForkPolicy.isTelemetryBlocked() && ForkPolicy.isWatchHistoryReportingEnabled()) {
+            RxHelper.runAsyncUser(mContentService::clearHistory, onFinish);
+        } else if (onFinish != null) {
+            RxHelper.runAsyncUser(() -> { }, onFinish);
+        }
         VideoStateService.instance(context).clear(); // even for the logged users this needed too
     }
 
@@ -521,6 +547,18 @@ public class MediaServiceManager implements OnAccountChange {
 
     public void updateHistory(Video video, long positionMs) {
         if (video == null || RxHelper.isAnyActionRunning(mHistoryAction)) {
+            return;
+        }
+
+        if (isGuestMode()) {
+            // Guest history is a local-only library (issue #119). No account calls, no pings.
+            GuestLibrary.instance().addHistory(video);
+            return;
+        }
+
+        // MeTube(fork): block playback/analytics pings unless the user opted in; watch-history
+        // reporting is a separate switch on top of that.
+        if (ForkPolicy.isTelemetryBlocked() || !ForkPolicy.isWatchHistoryReportingEnabled()) {
             return;
         }
 
@@ -555,7 +593,19 @@ public class MediaServiceManager implements OnAccountChange {
         addRemoveFromWatchLaterPlaylist(video, false);
     }
 
-    public void addRemoveFromWatchLaterPlaylist(Video video, boolean isAdd) {        if (video == null || !mSignInService.isSigned()) {
+    public void addRemoveFromWatchLaterPlaylist(Video video, boolean isAdd) {
+        if (video == null) {
+            return;
+        }
+        if (isGuestMode()) {
+            if (isAdd) {
+                GuestLibrary.instance().addToWatchLater(video);
+            } else {
+                GuestLibrary.instance().removeFromWatchLater(video.videoId);
+            }
+            return;
+        }
+        if (!mSignInService.isSigned()) {
             return;
         }
 
@@ -586,7 +636,16 @@ public class MediaServiceManager implements OnAccountChange {
      * whose real id comes from the API rather than the page's marker.
      */
     public void removeFromPlaylist(Video video, String playlistId) {
-        if (video == null || playlistId == null || !mSignInService.isSigned()) {
+        if (video == null || playlistId == null) {
+            return;
+        }
+
+        if (isGuestMode()) {
+            GuestLibrary.instance().removeFromPlaylist(playlistId, video.videoId);
+            return;
+        }
+
+        if (!mSignInService.isSigned()) {
             return;
         }
 
@@ -633,8 +692,17 @@ public class MediaServiceManager implements OnAccountChange {
      * Channels could be of two types: regular (usr channel) and playlist channel (contains single row, try search: 'Mon mix')
      */
     public static void chooseChannelPresenter(Context context, Video item) {
-        if (item.hasVideo() || item.hasReloadPageKey()) { // a channel item from Channels section
+        if (item == null) {
+            return;
+        }
+        if ((item.hasVideo() || item.hasReloadPageKey()) || (instance().isGuestMode() && item.isChannel())) {
+            // A channel card from the guest library has no mediaItem; ChannelPresenter can work
+            // straight from its channelId.
             ChannelPresenter.instance(context).openChannel(item);
+            return;
+        }
+        if (isGuestPlaylist(item.playlistId)) {
+            ChannelUploadsPresenter.instance(context).openChannel(item);
             return;
         }
 

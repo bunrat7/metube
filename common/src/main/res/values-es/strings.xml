@@ -422,6 +422,7 @@
   <string name="add_video_to_watch_later">Guardar en Ver más tarde</string>
   <string name="cant_delete_empty_playlist">No se puede eliminar una lista de reproducción vacía</string>
   <string name="playlist">Lista de reproducción</string>
+  <string name="guest_watch_later">Ver más tarde</string>
   <string name="rename_playlist">Cambiar el nombre de la lista de reproducción</string>
   <string name="cant_rename_empty_playlist">No se puede cambiar el nombre de una lista de reproducción vacía</string>
   <string name="cant_rename_foreign_playlist">No se puede cambiar el nombre de la lista de reproducción extranjera</string>

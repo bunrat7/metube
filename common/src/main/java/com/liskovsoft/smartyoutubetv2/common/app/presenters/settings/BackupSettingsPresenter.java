@@ -1,6 +1,7 @@
 package com.liskovsoft.smartyoutubetv2.common.app.presenters.settings;
 
 import android.annotation.SuppressLint;
+import android.app.Activity;
 import android.content.Context;
 
 import com.liskovsoft.mediaserviceinterfaces.data.MediaGroup;
@@ -13,6 +14,7 @@ import com.liskovsoft.smartyoutubetv2.common.app.presenters.AppDialogPresenter;
 import com.liskovsoft.smartyoutubetv2.common.app.presenters.GoogleSignInPresenter;
 import com.liskovsoft.smartyoutubetv2.common.app.presenters.base.BasePresenter;
 import com.liskovsoft.smartyoutubetv2.common.app.presenters.service.SidebarService;
+import com.liskovsoft.smartyoutubetv2.common.misc.BackupAndRestoreHelper;
 import com.liskovsoft.smartyoutubetv2.common.misc.BackupAndRestoreManager;
 import com.liskovsoft.smartyoutubetv2.common.misc.GDriveBackupManager;
 import com.liskovsoft.smartyoutubetv2.common.misc.GDriveBackupWorker;
@@ -74,6 +76,25 @@ public class BackupSettingsPresenter extends BasePresenter<Void> {
     public void restoreLocal() {
         BackupAndRestoreManager backupManager = new BackupAndRestoreManager(getContext());
         backupManager.getBackupNames(names -> showLocalRestoreDialog(backupManager, names));
+    }
+
+    /**
+     * MeTube(fork): Android 11+ restore from a ZIP picked through the system file picker
+     * (shared Documents/SmartTubeBackup). The helper stages the ZIP in the app's media
+     * folder, then the normal restore confirmation dialog restores it.
+     */
+    public void restoreLocalFromFile() {
+        Context context = getContext();
+        if (!(context instanceof Activity)) {
+            restoreLocal();
+            return;
+        }
+        mSidebarService.enableSection(MediaGroup.TYPE_SETTINGS, true); // prevent Settings lock
+        BackupAndRestoreHelper helper = new BackupAndRestoreHelper(context);
+        helper.importAppMediaFolder(() -> {
+            mSidebarService.enableSection(MediaGroup.TYPE_SETTINGS, true);
+            showLocalRestoreDialogApi30();
+        });
     }
 
     /**

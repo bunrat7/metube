@@ -22,6 +22,7 @@ import com.liskovsoft.smartyoutubetv2.common.app.presenters.dialogs.menu.VideoMe
 import com.liskovsoft.smartyoutubetv2.common.app.presenters.interfaces.VideoGroupPresenter;
 import com.liskovsoft.smartyoutubetv2.common.app.views.ChannelUploadsView;
 import com.liskovsoft.smartyoutubetv2.common.misc.BrowseProcessorManager;
+import com.liskovsoft.smartyoutubetv2.common.misc.GuestLibrary;
 import com.liskovsoft.smartyoutubetv2.common.misc.MediaServiceManager;
 import com.liskovsoft.smartyoutubetv2.common.misc.MediaServiceManager.OnComplete;
 import com.liskovsoft.smartyoutubetv2.common.misc.MediaServiceManager.OnError;
@@ -264,6 +265,16 @@ public class ChannelUploadsPresenter extends BasePresenter<ChannelUploadsView> i
     }
 
     private void load(Video item, boolean keepContentUntilLoaded) {
+        if (item == null) {
+            return;
+        }
+        if (MediaServiceManager.instance().isGuestMode() && MediaServiceManager.isGuestPlaylist(item.playlistId)) {
+            if (keepContentUntilLoaded && getView() != null) {
+                getView().clear();
+            }
+            updateGuestPlaylist(item);
+            return;
+        }
         // Liked music fix - not all videos displayed. The behavior with other playlists is buggy.
         if (Helpers.equals(item.playlistId, Video.PLAYLIST_LIKED_MUSIC)) {
             if (keepContentUntilLoaded && getView() != null) {
@@ -315,6 +326,23 @@ public class ChannelUploadsPresenter extends BasePresenter<ChannelUploadsView> i
                             }
                         }
                 );
+    }
+
+    /**
+     * MeTube(fork, issue #119): the guest library's Watch Later / user playlists are local.
+     */
+    private void updateGuestPlaylist(Video item) {
+        List<Video> videos = GuestLibrary.instance().getPlaylistVideos(item.playlistId);
+        VideoGroup group = VideoGroup.from(videos);
+        String title = item.getTitle();
+        if (TextUtils.isEmpty(title)) {
+            GuestLibrary.GuestPlaylist playlist = GuestLibrary.instance().getPlaylist(item.playlistId);
+            title = playlist != null ? playlist.title : null;
+        }
+        group.setTitle(title);
+        group.setAction(VideoGroup.ACTION_REPLACE);
+        group.setId(item.playlistId != null ? item.playlistId.hashCode() : group.hashCode());
+        update(group);
     }
 
     private void onGroupLoaded(MediaGroup mediaGroup) {

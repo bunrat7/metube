@@ -3,6 +3,8 @@ package com.newtube.mobile.prefs;
 import android.content.Context;
 import android.content.SharedPreferences;
 
+import com.liskovsoft.smartyoutubetv2.common.misc.ForkPolicy;
+
 /**
  * NEWTUBE(fork): prefs that only exist in the phone fork's MeTube feature set. Kept in one small
  * file (plain {@link SharedPreferences}) so the fork's defaults are visible in a single place
@@ -32,6 +34,9 @@ public final class MeTubePrefs {
     // Watch Later (issue #148)
     private static final String KEY_AUTO_REMOVE_WATCHED = "auto_remove_watched_watch_later";
 
+    // Channel page header (issue #188)
+    private static final String KEY_CHANNEL_HEADER = "channel_header_enhanced";
+
     // Branding camouflage (launcher name/icon only)
     private static final String KEY_CAMOUFLAGE = "launcher_camouflage";
 
@@ -43,6 +48,19 @@ public final class MeTubePrefs {
 
     private MeTubePrefs(Context context) {
         mPrefs = context.getApplicationContext().getSharedPreferences(FILE, Context.MODE_PRIVATE);
+        syncPolicy();
+    }
+
+    /**
+     * MeTube(fork): the common modules cannot see phone prefs, so mirror the privacy switches
+     * into {@link ForkPolicy} on startup and after every change.
+     */
+    public void syncPolicy() {
+        ForkPolicy.setTelemetryBlocked(isTelemetryBlocked());
+        ForkPolicy.setLinkSanitizingEnabled(isLinkSanitizingEnabled());
+        ForkPolicy.setWatchHistoryReportingEnabled(isWatchHistoryReportingEnabled());
+        ForkPolicy.setAutoRemoveWatchedEnabled(isAutoRemoveWatchedEnabled());
+        ForkPolicy.setCaptionsMenuReorganized(isCaptionsMenuReorganized());
     }
 
     public static synchronized MeTubePrefs instance(Context context) {
@@ -72,6 +90,7 @@ public final class MeTubePrefs {
 
     public void setTelemetryBlocked(boolean blocked) {
         mPrefs.edit().putBoolean(KEY_BLOCK_TELEMETRY, blocked).apply();
+        syncPolicy();
     }
 
     /** Strip tracking parameters from links the app shares or opens. Default on. */
@@ -81,6 +100,7 @@ public final class MeTubePrefs {
 
     public void setLinkSanitizingEnabled(boolean enabled) {
         mPrefs.edit().putBoolean(KEY_SANITIZE_LINKS, enabled).apply();
+        syncPolicy();
     }
 
     /** Whether watched videos are reported to YouTube history. Default on (separate from pings). */
@@ -90,6 +110,7 @@ public final class MeTubePrefs {
 
     public void setWatchHistoryReportingEnabled(boolean enabled) {
         mPrefs.edit().putBoolean(KEY_REPORT_WATCH_HISTORY, enabled).apply();
+        syncPolicy();
     }
 
     /** "auto" = original language, else English; or an explicit language code. */
@@ -117,6 +138,7 @@ public final class MeTubePrefs {
 
     public void setCaptionsMenuReorganized(boolean reorganized) {
         mPrefs.edit().putBoolean(KEY_CAPTIONS_MENU_REORG, reorganized).apply();
+        syncPolicy();
     }
 
     // ---------------------------------------------------------------------------------------------
@@ -166,6 +188,20 @@ public final class MeTubePrefs {
 
     public void setAutoRemoveWatchedEnabled(boolean enabled) {
         mPrefs.edit().putBoolean(KEY_AUTO_REMOVE_WATCHED, enabled).apply();
+        syncPolicy();
+    }
+
+    // ---------------------------------------------------------------------------------------------
+    // Channel page (issue #188)
+    // ---------------------------------------------------------------------------------------------
+
+    /** Enhanced channel page header (banner, avatar, Follow/Subscribe, bell). Default on. */
+    public boolean isChannelHeaderEnhanced() {
+        return mPrefs.getBoolean(KEY_CHANNEL_HEADER, true);
+    }
+
+    public void setChannelHeaderEnhanced(boolean enabled) {
+        mPrefs.edit().putBoolean(KEY_CHANNEL_HEADER, enabled).apply();
     }
 
     // ---------------------------------------------------------------------------------------------

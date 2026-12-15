@@ -7,6 +7,7 @@ import com.liskovsoft.sharedutils.helpers.GlobalConstants;
 import com.liskovsoft.sharedutils.helpers.Helpers;
 import com.liskovsoft.sharedutils.querystringparser.UrlQueryString;
 import com.liskovsoft.sharedutils.querystringparser.UrlQueryStringFactory;
+import com.liskovsoft.smartyoutubetv2.common.misc.ForkPolicy;
 
 import java.util.List;
 import java.util.regex.Matcher;
@@ -292,9 +293,14 @@ public class IntentExtractor {
             return null;
         }
 
-        return intent.getData() != null ? intent.getData() :
-                intent.getStringExtra(Intent.EXTRA_TEXT) != null ?
-                        Uri.parse(intent.getStringExtra(Intent.EXTRA_TEXT)) : null;
+        String raw = intent.getData() != null ? intent.getData().toString()
+                : intent.getStringExtra(Intent.EXTRA_TEXT);
+        if (raw == null) {
+            return null;
+        }
+
+        // MeTube(fork): strip tracking parameters (si, utm_*, fbclid, ...) from opened/shared links.
+        return Uri.parse(ForkPolicy.sanitizeUrl(raw.trim()));
     }
 
     private static long parseTimeStr(String time) {

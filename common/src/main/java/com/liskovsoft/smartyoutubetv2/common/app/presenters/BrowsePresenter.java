@@ -41,6 +41,7 @@ import com.liskovsoft.smartyoutubetv2.common.app.views.BrowseView;
 import com.liskovsoft.smartyoutubetv2.common.misc.AppDataSourceManager;
 import com.liskovsoft.smartyoutubetv2.common.misc.VideoDownloads;
 import com.liskovsoft.smartyoutubetv2.common.misc.BrowseProcessorManager;
+import com.liskovsoft.smartyoutubetv2.common.misc.GuestLibrary;
 import com.liskovsoft.smartyoutubetv2.common.misc.MediaServiceManager;
 import com.liskovsoft.smartyoutubetv2.common.misc.MediaServiceManager.AccountChangeListener;
 import com.liskovsoft.smartyoutubetv2.common.misc.NetPath;
@@ -898,6 +899,11 @@ public class BrowsePresenter extends BasePresenter<BrowseView> implements Sectio
         boolean force = mForceSectionUpdate;
         mForceSectionUpdate = false;
 
+        if (updateGuestLocalSection(section)) {
+            updateRefreshTime();
+            return;
+        }
+
         // Fresh-within-TTL section whose content the view is already painting: skip the refetch
         // storm (a Home reload is 1 browse + ~6 serial continuations). The view is told its
         // snapshot is current so its stale-while-revalidate machinery stands down.
@@ -937,6 +943,43 @@ public class BrowsePresenter extends BasePresenter<BrowseView> implements Sectio
         }
 
         updateRefreshTime();
+    }
+
+    /**
+     * MeTube(fork, issue #119): in guest mode the account-backed sections are painted from the
+     * local {@link GuestLibrary} instead of the network.
+     */
+    private boolean updateGuestLocalSection(BrowseSection section) {
+        if (section == null || !MediaServiceManager.instance().isGuestMode()) {
+            return false;
+        }
+
+        List<Video> items = null;
+        switch (section.getId()) {
+            case MediaGroup.TYPE_HISTORY:
+                items = GuestLibrary.instance().getHistory();
+                break;
+            case MediaGroup.TYPE_SUBSCRIPTIONS:
+            case MediaGroup.TYPE_CHANNEL_UPLOADS:
+                items = GuestLibrary.instance().getFollowCards();
+                break;
+            case MediaGroup.TYPE_USER_PLAYLISTS:
+                items = GuestLibrary.instance().getPlaylistCards(null);
+                break;
+            default:
+                return false;
+        }
+
+        VideoGroup videoGroup = VideoGroup.from(items, section);
+        videoGroup.setAction(VideoGroup.ACTION_REPLACE);
+        videoGroup.setId(section.getId());
+        videoGroup.setTitle(section.getTitle());
+        if (getView() != null) {
+            getView().showProgressBar(false);
+            getView().updateSection(videoGroup);
+        }
+        markSectionFetched(section.getId());
+        return true;
     }
 
     private void updateSettingsGrid(BrowseSection section, Callable<List<SettingsItem>> items) {
@@ -1470,7 +1513,7 @@ public class BrowsePresenter extends BasePresenter<BrowseView> implements Sectio
 
         getView().showProgressBar(true);
 
-        if (getSignInService().isSigned()) {
+        if (getSignInService().isSigned() || MediaServiceManager.instance().isGuestMode()) {
             callback.run();
         } else if (getView() != null) {
             if (isHistorySection() && !VideoStateService.instance(getContext()).isEmpty()) {

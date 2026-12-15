@@ -443,6 +443,13 @@ final class PlayerPages {
                 context.getString(R.string.mobile_settings_caption_per_channel_summary),
                 playerData::isSubtitlesPerChannelEnabled, playerData::setSubtitlesPerChannelEnabled));
 
+        // MeTube(fork, issue #188): optional reorganized CC sheet (languages first, automatic
+        // and translated tracks grouped separately). Off preserves the existing layout.
+        final MeTubePrefs captionPrefs = MeTubePrefs.instance(context);
+        rows.add(SettingsRow.toggle(context.getString(R.string.mobile_settings_captions_reorg),
+                context.getString(R.string.mobile_settings_captions_reorg_summary),
+                captionPrefs::isCaptionsMenuReorganized, captionPrefs::setCaptionsMenuReorganized));
+
         rows.add(SettingsRow.action(context.getString(R.string.mobile_settings_caption_system),
                 context.getString(R.string.mobile_settings_caption_system_summary),
                 page -> {

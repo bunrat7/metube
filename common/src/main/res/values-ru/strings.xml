@@ -433,6 +433,7 @@
     <string name="add_video_to_new_playlist">Добавить в новый плейлист</string>
     <string name="cant_delete_empty_playlist">Невозможно удалить пустой плейлист</string>
     <string name="playlist">Плейлист</string>
+    <string name="guest_watch_later">Смотреть позже</string>
     <string name="rename_playlist">Переименовать плейлист</string>
     <string name="cant_rename_empty_playlist">Невозможно переименовать пустой плейлист</string>
     <string name="cant_rename_foreign_playlist">Невозможно переименовать чужой плейлист</string>

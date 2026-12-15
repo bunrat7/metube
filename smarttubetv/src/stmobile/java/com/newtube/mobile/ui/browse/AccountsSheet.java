@@ -54,12 +54,9 @@ public final class AccountsSheet {
                 return;
             }
 
-            if (accounts == null || accounts.isEmpty()) {
-                YTSignInPresenter.instance(activity).start();
-                return;
-            }
-
-            buildAndShow(activity, accounts, onAccountsChanged);
+            // MeTube(fork, issue #119): the sheet always opens with an explicit Guest profile,
+            // even on a fresh install with no stored accounts; Add account starts sign-in.
+            buildAndShow(activity, accounts != null ? accounts : java.util.Collections.emptyList(), onAccountsChanged);
         });
     }
 
@@ -142,8 +139,10 @@ public final class AccountsSheet {
         tintLikeIcon(activity, avatarView);
 
         TextView nameView = row.findViewById(R.id.mobile_account_row_name);
-        nameView.setText(R.string.mobile_accounts_signed_out);
-        row.findViewById(R.id.mobile_account_row_email).setVisibility(View.GONE);
+        nameView.setText(R.string.mobile_accounts_guest_name);
+        TextView subView = row.findViewById(R.id.mobile_account_row_email);
+        subView.setText(R.string.mobile_accounts_guest_sub);
+        subView.setVisibility(View.VISIBLE);
 
         row.findViewById(R.id.mobile_account_row_check)
                 .setVisibility(checked ? View.VISIBLE : View.INVISIBLE);

@@ -845,6 +845,10 @@ public class MobileBrowseActivity extends MobileActivity
     // ---------------------------------------------------------------------------------
 
     private void setupCastButton() {
+        // MeTube(fork, privacy): cast is hidden by default and can be re-enabled in Settings.
+        if (com.newtube.mobile.prefs.MeTubePrefs.instance(this).isCastButtonHidden()) {
+            mCastButton.setVisibility(View.GONE);
+        }
         // CastPickerLauncher owns the Android 16+ ACCESS_LOCAL_NETWORK gate (shared with the
         // player); Browse has no immersive window, so the plain presenter is enough.
         mCastButton.setOnClickListener(v -> CastPickerLauncher.open(this, CastPickerLauncher::presentPlain));
@@ -1925,8 +1929,10 @@ public class MobileBrowseActivity extends MobileActivity
                 mYouAvatar.setImageResource(R.drawable.ic_mobile_account);
             }
         } else {
-            mYouAccountText.setText(R.string.dialog_add_account);
-            mYouAccountSub.setVisibility(View.GONE);
+            // MeTube(fork, issue #119): browsing without an account is the explicit Guest profile.
+            mYouAccountText.setText(R.string.mobile_accounts_guest_name);
+            mYouAccountSub.setText(R.string.mobile_accounts_guest_sub);
+            mYouAccountSub.setVisibility(View.VISIBLE);
             mYouAvatar.setImageResource(R.drawable.ic_mobile_account);
         }
     }

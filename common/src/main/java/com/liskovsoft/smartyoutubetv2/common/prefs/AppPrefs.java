@@ -122,6 +122,18 @@ public class AppPrefs extends SharedPreferencesBase implements AccountChangeList
         setData(getProfileKey(key, isMultiProfilesEnabled()), data);
     }
 
+    /**
+     * MeTube(fork, issue #119): the guest/anonymous local library lives outside every signed-in
+     * profile so signing in never touches it.
+     */
+    public String getGuestData(String key) {
+        return getData("guest_" + key);
+    }
+
+    public void setGuestData(String key, String data) {
+        setData("guest_" + key, data);
+    }
+
     //public String getData(String key) {
     //    // Don't sync hash here. Hashes won't match.
     //    return getString(key, null);

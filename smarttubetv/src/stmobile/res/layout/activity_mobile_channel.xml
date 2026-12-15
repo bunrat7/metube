@@ -54,6 +54,119 @@
 
     </LinearLayout>
 
+    <!-- MeTube(fork, issue #188): channel header with banner, avatar, name, subscriber count,
+         Follow/Subscribe pill and notification bell. Hidden when the setting is off or no
+         header data has arrived yet. -->
+    <LinearLayout
+        android:id="@+id/mobile_channel_header"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:visibility="gone"
+        tools:visibility="visible">
+
+        <ImageView
+            android:id="@+id/mobile_channel_banner"
+            android:layout_width="match_parent"
+            android:layout_height="@dimen/mobile_channel_banner_height"
+            android:background="@drawable/bg_channel_banner_placeholder"
+            android:contentDescription="@null"
+            android:scaleType="centerCrop" />
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:gravity="center_vertical"
+            android:orientation="horizontal"
+            android:paddingHorizontal="16dp"
+            android:paddingTop="12dp">
+
+            <ImageView
+                android:id="@+id/mobile_channel_avatar"
+                android:layout_width="@dimen/mobile_channel_header_avatar"
+                android:layout_height="@dimen/mobile_channel_header_avatar"
+                android:contentDescription="@null"
+                android:src="@drawable/ic_watch_channel_placeholder" />
+
+            <LinearLayout
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="12dp"
+                android:layout_weight="1"
+                android:orientation="vertical">
+
+                <TextView
+                    android:id="@+id/mobile_channel_header_name"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:ellipsize="end"
+                    android:fontFamily="sans-serif-medium"
+                    android:maxLines="2"
+                    android:textColor="@color/mobile_color_on_surface"
+                    android:textSize="18sp"
+                    tools:text="Channel name" />
+
+                <TextView
+                    android:id="@+id/mobile_channel_header_subs"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:ellipsize="end"
+                    android:maxLines="1"
+                    android:textColor="@color/mobile_color_on_surface_secondary"
+                    android:textSize="13sp"
+                    android:visibility="gone"
+                    tools:text="1.2M subscribers"
+                    tools:visibility="visible" />
+
+            </LinearLayout>
+
+        </LinearLayout>
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:gravity="center_vertical"
+            android:orientation="horizontal"
+            android:paddingHorizontal="16dp"
+            android:paddingTop="8dp"
+            android:paddingBottom="12dp">
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/mobile_channel_subscribe"
+                style="@style/Widget.MaterialComponents.Button"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:backgroundTint="@color/mobile_color_inverse_surface"
+                android:fontFamily="sans-serif-medium"
+                android:insetTop="4dp"
+                android:insetBottom="4dp"
+                android:letterSpacing="0"
+                android:minHeight="40dp"
+                android:paddingHorizontal="16dp"
+                android:paddingVertical="0dp"
+                android:text="@string/mobile_watch_subscribe"
+                android:textAllCaps="false"
+                android:textColor="@color/mobile_color_on_inverse_surface"
+                android:textSize="14sp"
+                app:cornerRadius="20dp" />
+
+            <ImageButton
+                android:id="@+id/mobile_channel_bell"
+                android:layout_width="48dp"
+                android:layout_height="48dp"
+                android:layout_marginStart="8dp"
+                android:background="?attr/selectableItemBackgroundBorderless"
+                android:contentDescription="@string/header_notifications"
+                android:padding="12dp"
+                android:src="@drawable/ic_mobile_bell"
+                android:tint="@color/mobile_color_on_surface"
+                android:visibility="gone"
+                tools:visibility="visible" />
+
+        </LinearLayout>
+
+    </LinearLayout>
+
     <!-- One tab per channel section, in delivery order. Hidden until sections arrive.
          tabMaxWidth=0 lifts Material's 264dp cap (it wrapped long section names such as
          "WING IT! Production Logs (Pet Projects)" onto two lines); with 0 a scrollable tab

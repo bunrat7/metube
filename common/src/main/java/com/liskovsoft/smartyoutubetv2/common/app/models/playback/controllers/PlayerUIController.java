@@ -35,6 +35,7 @@ import com.liskovsoft.smartyoutubetv2.common.app.presenters.settings.AutoFrameRa
 import com.liskovsoft.smartyoutubetv2.common.exoplayer.selector.FormatItem;
 import com.liskovsoft.smartyoutubetv2.common.exoplayer.selector.track.SubtitleTrack;
 import com.liskovsoft.smartyoutubetv2.common.app.views.PlaybackView;
+import com.liskovsoft.smartyoutubetv2.common.misc.GuestLibrary;
 import com.liskovsoft.smartyoutubetv2.common.misc.PhoneUi;
 import com.liskovsoft.smartyoutubetv2.common.misc.MediaServiceManager;
 import com.liskovsoft.smartyoutubetv2.common.misc.ScreensaverManager;
@@ -357,6 +358,10 @@ public class PlayerUIController extends BasePlayerController {
         getPlayer().setButtonState(R.id.action_subscribe, PlayerUI.BUTTON_OFF);
     }
 
+    private boolean isGuestMode() {
+        return MediaServiceManager.instance().isGuestMode();
+    }
+
     @Override
     public void onEngineReleased() {
         Log.d(TAG, "Engine released. Disabling all callbacks...");
@@ -383,7 +388,10 @@ public class PlayerUIController extends BasePlayerController {
         setPlaylistAddButtonStateCached();
         setSubtitleButtonState();
         getPlayer().setButtonState(R.id.action_rotate, getPlayerData().getRotationAngle() == 0 ? PlayerUI.BUTTON_OFF : PlayerUI.BUTTON_ON);
-        getPlayer().setButtonState(R.id.action_subscribe, metadata.isSubscribed() ? PlayerUI.BUTTON_ON : PlayerUI.BUTTON_OFF);
+        boolean subscribed = isGuestMode()
+                ? GuestLibrary.instance().isFollowing(getVideo())
+                : metadata.isSubscribed();
+        getPlayer().setButtonState(R.id.action_subscribe, subscribed ? PlayerUI.BUTTON_ON : PlayerUI.BUTTON_OFF);
         getPlayer().setButtonState(R.id.action_afr, getPlayerData().isAfrEnabled() ? PlayerUI.BUTTON_ON : PlayerUI.BUTTON_OFF);
     }
 
@@ -427,6 +435,12 @@ public class PlayerUIController extends BasePlayerController {
         if (getPlayer() == null)
             return;
 
+        if (isGuestMode()) {
+            // MeTube(fork, issue #119): guest mode has no account to rate with; the thumb is greyed out.
+            getPlayer().setButtonState(R.id.action_thumbs_down, PlayerUI.BUTTON_OFF);
+            return;
+        }
+
         boolean dislike = buttonState == PlayerUI.BUTTON_ON;
         int ratingBefore = dislike ? RatingWriter.DISLIKE
                 : getPlayer().getButtonState(R.id.action_thumbs_up) == PlayerUI.BUTTON_ON ? RatingWriter.LIKE : RatingWriter.NONE;
@@ -463,6 +477,11 @@ public class PlayerUIController extends BasePlayerController {
 
     private void onLikeClicked(int buttonState) {
         if (getPlayer() == null) {
+            return;
+        }
+
+        if (isGuestMode()) {
+            getPlayer().setButtonState(R.id.action_thumbs_up, PlayerUI.BUTTON_OFF);
             return;
         }
 
@@ -888,6 +907,13 @@ public class PlayerUIController extends BasePlayerController {
             return;
         }
 
+        if (isGuestMode()) {
+            // MeTube(fork, issue #119): guest playlists are local.
+            mPlaylistInfos = GuestLibrary.instance().getPlaylistInfos(getVideo().videoId, null);
+            setPlaylistAddButtonState();
+            return;
+        }
+
         String videoId = getVideo().videoId;
         mPlaylistInfos = null;
         Disposable playlistsInfoAction =
@@ -1052,6 +1078,15 @@ public class PlayerUIController extends BasePlayerController {
 
     private void onSubscribe(int buttonState) {
         if (getPlayer() == null || getVideo() == null) {
+            return;
+        }
+
+        if (isGuestMode()) {
+            // MeTube(fork, issue #119): Follow/Following is a local list; works even before metadata.
+            boolean follow = buttonState == PlayerUI.BUTTON_OFF;
+            GuestLibrary.instance().setFollowing(getVideo(), follow);
+            getVideo().isSubscribed = follow;
+            getPlayer().setButtonState(R.id.action_subscribe, follow ? PlayerUI.BUTTON_ON : PlayerUI.BUTTON_OFF);
             return;
         }
 

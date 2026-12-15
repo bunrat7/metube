@@ -1,9 +1,12 @@
 package com.newtube.mobile.ui.channel;
 
+import android.content.res.ColorStateList;
 import android.content.res.Configuration;
 import android.os.Bundle;
+import android.text.TextUtils;
 import android.view.View;
 import android.widget.ImageButton;
+import android.widget.ImageView;
 import android.widget.ProgressBar;
 import android.widget.TextView;
 
@@ -14,21 +17,35 @@ import androidx.recyclerview.widget.GridLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 import androidx.swiperefreshlayout.widget.SwipeRefreshLayout;
 
+import com.bumptech.glide.Glide;
+import com.google.android.material.button.MaterialButton;
+import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import com.google.android.material.snackbar.Snackbar;
 import com.google.android.material.tabs.TabLayout;
+import com.liskovsoft.mediaserviceinterfaces.MediaItemService;
+import com.liskovsoft.mediaserviceinterfaces.data.MediaItem;
+import com.liskovsoft.mediaserviceinterfaces.data.NotificationState;
 import com.liskovsoft.sharedutils.helpers.Helpers;
+import com.liskovsoft.sharedutils.rx.RxHelper;
 import com.liskovsoft.smartyoutubetv2.common.app.models.data.Video;
 import com.liskovsoft.smartyoutubetv2.common.app.models.data.VideoGroup;
 import com.liskovsoft.smartyoutubetv2.common.app.presenters.ChannelPresenter;
 import com.liskovsoft.smartyoutubetv2.common.app.views.ChannelView;
+import com.liskovsoft.smartyoutubetv2.common.misc.GuestLibrary;
+import com.liskovsoft.smartyoutubetv2.common.misc.MediaServiceManager;
 import com.liskovsoft.smartyoutubetv2.common.utils.LoadFailure;
 import com.liskovsoft.smartyoutubetv2.tv.R;
+import com.liskovsoft.youtubeapi.service.YouTubeServiceManager;
+import com.newtube.mobile.prefs.MeTubePrefs;
 import com.newtube.mobile.ui.browse.VideoCardAdapter;
 import com.newtube.mobile.ui.common.FilteredPageTopUp;
 import com.newtube.mobile.ui.common.MobileActivity;
+import com.newtube.mobile.ui.common.MobileSnackbar;
 import com.newtube.mobile.ui.common.ShortsFilter;
 import com.newtube.mobile.ui.playback.MiniPlayerBridge;
 import com.newtube.mobile.ui.playback.MobileMiniPlayerController;
+import com.newtube.mobile.ui.playback.WatchActionFeedback;
+import io.reactivex.rxjava3.core.Observable;
 
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -86,6 +103,30 @@ public class MobileChannelActivity extends MobileActivity
     /** The header holds a real channel name (from the card, or from the loaded videos). */
     private boolean mTitleFromCard;
     private ImageButton mBackButton;
+
+    // MeTube(fork, issue #188): channel header (banner, avatar, name/subs, subscribe, bell).
+    private View mHeader;
+    private ImageView mBanner;
+    private ImageView mAvatar;
+    private TextView mHeaderName;
+    private TextView mHeaderSubs;
+    private MaterialButton mSubscribeButton;
+    private ImageButton mBellButton;
+    private boolean mHeaderEnabled;
+    private String mHeaderKey;
+    private String mHeaderNameText;
+    private String mCardAvatarUrl;
+    private String mCardBannerUrl;
+    private String mCardSubsText;
+    private boolean mMetadataRequested;
+    private boolean mMetadataLoaded;
+    private boolean mHeaderSubscribed;
+    private String mMetadataChannelId;
+    private String mMetadataAvatarUrl;
+    private String mMetadataSubscriberCount;
+    private List<NotificationState> mNotificationStates;
+    private int mSelectedNotificationIndex = -1;
+
     private MobileMiniPlayerController mMiniPlayer;
     private boolean mAnimateMiniFromPlayer;
     private SwipeRefreshLayout mSwipe;
@@ -134,6 +175,13 @@ public class MobileChannelActivity extends MobileActivity
 
         mBackButton.setOnClickListener(v -> getOnBackPressedDispatcher().onBackPressed());
 
+        mHeaderEnabled = MeTubePrefs.instance(this).isChannelHeaderEnhanced();
+        if (mHeader != null) {
+            mHeader.setVisibility(mHeaderEnabled ? View.VISIBLE : View.GONE);
+        }
+        mSubscribeButton.setOnClickListener(v -> onSubscribeClicked());
+        mBellButton.setOnClickListener(v -> showNotificationsDialog());
+
         mPresenter = ChannelPresenter.instance(this);
 
         applyChannelTitle();
@@ -152,7 +200,25 @@ public class MobileChannelActivity extends MobileActivity
         Video channel = mPresenter != null ? mPresenter.getChannel() : null;
         String name = channel != null ? Helpers.firstNonNull(channel.getAuthor(), channel.getTitle()) : null;
         mTitleFromCard = name != null;
-        mTitleView.setText(name != null ? name : getString(R.string.header_channels));
+        mHeaderNameText = name != null ? name : getString(R.string.header_channels);
+        mTitleView.setText(mHeaderNameText);
+
+        if (!mHeaderEnabled) {
+            return;
+        }
+
+        String key = headerKey();
+        if (!Helpers.equals(mHeaderKey, key)) {
+            mHeaderKey = key;
+            resetHeaderMetadata();
+        }
+        mCardBannerUrl = channel != null ? channel.bgImageUrl : null;
+        mCardAvatarUrl = channel != null ? channel.getCardImageUrl() : null;
+        mCardSubsText = channel != null
+                ? Helpers.firstNonNull(channel.subscriberCount, Helpers.toString(channel.getSecondTitle())) : null;
+        applyBanner();
+        applyAvatar();
+        refreshHeader();
     }
 
     /** NEWTUBE: name a link-opened channel once its first videos arrive. */
@@ -170,6 +236,8 @@ public class MobileChannelActivity extends MobileActivity
         if (name != null) {
             mTitleFromCard = true;
             mTitleView.setText(name);
+            mHeaderNameText = name;
+            refreshHeader();
         }
     }
 
@@ -183,6 +251,247 @@ public class MobileChannelActivity extends MobileActivity
         mBackButton = findViewById(R.id.mobile_channel_back);
         mSwipe = findViewById(R.id.mobile_channel_swipe);
         mLoadState = new PageLoadState(findViewById(R.id.mobile_page_load_state), this::retryFirstPage);
+
+        mHeader = findViewById(R.id.mobile_channel_header);
+        mBanner = findViewById(R.id.mobile_channel_banner);
+        mAvatar = findViewById(R.id.mobile_channel_avatar);
+        mHeaderName = findViewById(R.id.mobile_channel_header_name);
+        mHeaderSubs = findViewById(R.id.mobile_channel_header_subs);
+        mSubscribeButton = findViewById(R.id.mobile_channel_subscribe);
+        mBellButton = findViewById(R.id.mobile_channel_bell);
+    }
+
+    // ---------------------------------------------------------------------------------
+    // MeTube(fork, issue #188): channel header
+    // ---------------------------------------------------------------------------------
+
+    private String headerKey() {
+        String id = mPresenter != null ? mPresenter.getChannelId() : null;
+        String name = mHeaderNameText != null ? mHeaderNameText : "";
+        return (id != null ? id : "") + "|" + name;
+    }
+
+    private void resetHeaderMetadata() {
+        mMetadataRequested = false;
+        mMetadataLoaded = false;
+        mHeaderSubscribed = false;
+        mMetadataChannelId = null;
+        mMetadataAvatarUrl = null;
+        mMetadataSubscriberCount = null;
+        mNotificationStates = null;
+        mSelectedNotificationIndex = -1;
+    }
+
+    private String resolveChannelId() {
+        String presenterId = mPresenter != null ? mPresenter.getChannelId() : null;
+        return Helpers.firstNonNull(mMetadataChannelId, presenterId);
+    }
+
+    private String headerName() {
+        return mHeaderNameText != null ? mHeaderNameText : getString(R.string.header_channels);
+    }
+
+    private String headerSubsText() {
+        return Helpers.firstNonNull(mMetadataSubscriberCount, mCardSubsText);
+    }
+
+    private Video buildHeaderChannel() {
+        String name = headerName();
+        String id = resolveChannelId();
+        Video channel = new Video();
+        channel.title = name;
+        channel.author = name;
+        channel.channelId = Helpers.firstNonNull(id, name);
+        channel.cardImageUrl = Helpers.firstNonNull(mMetadataAvatarUrl, mCardAvatarUrl);
+        channel.bgImageUrl = mCardBannerUrl;
+        channel.subscriberCount = headerSubsText();
+        channel.itemType = MediaItem.TYPE_CHANNEL;
+        return channel;
+    }
+
+    private boolean isHeaderSubscribed() {
+        if (MediaServiceManager.instance().isGuestMode()) {
+            return GuestLibrary.instance().isFollowing(buildHeaderChannel());
+        }
+        return mHeaderSubscribed;
+    }
+
+    private void applyBanner() {
+        if (mBanner == null) {
+            return;
+        }
+        if (TextUtils.isEmpty(mCardBannerUrl)) {
+            Glide.with(this).clear(mBanner);
+            mBanner.setImageDrawable(null);
+            mBanner.setBackgroundResource(R.drawable.bg_channel_banner_placeholder);
+            return;
+        }
+        Glide.with(this)
+                .load(mCardBannerUrl)
+                .centerCrop()
+                .placeholder(R.drawable.bg_channel_banner_placeholder)
+                .error(R.drawable.bg_channel_banner_placeholder)
+                .into(mBanner);
+    }
+
+    private void applyAvatar() {
+        if (mAvatar == null) {
+            return;
+        }
+        String url = Helpers.firstNonNull(mMetadataAvatarUrl, mCardAvatarUrl);
+        if (TextUtils.isEmpty(url)) {
+            Glide.with(this).clear(mAvatar);
+            mAvatar.setImageResource(R.drawable.ic_watch_channel_placeholder);
+            return;
+        }
+        Glide.with(this)
+                .load(url)
+                .circleCrop()
+                .placeholder(R.drawable.ic_watch_channel_placeholder)
+                .error(R.drawable.ic_watch_channel_placeholder)
+                .into(mAvatar);
+    }
+
+    private void refreshHeader() {
+        if (!mHeaderEnabled || mHeader == null) {
+            return;
+        }
+        mHeader.setVisibility(View.VISIBLE);
+        mHeaderName.setText(headerName());
+        String subs = headerSubsText();
+        if (TextUtils.isEmpty(subs)) {
+            mHeaderSubs.setVisibility(View.GONE);
+        } else {
+            mHeaderSubs.setText(subs);
+            mHeaderSubs.setVisibility(View.VISIBLE);
+        }
+
+        boolean guest = MediaServiceManager.instance().isGuestMode();
+        boolean subscribed = isHeaderSubscribed();
+        mSubscribeButton.setText(guest
+                ? (subscribed ? R.string.mobile_watch_following : R.string.mobile_watch_follow)
+                : (subscribed ? R.string.mobile_watch_subscribed : R.string.mobile_watch_subscribe));
+        mSubscribeButton.setBackgroundTintList(ColorStateList.valueOf(getColor(
+                subscribed ? R.color.mobile_color_subscribed_button : R.color.mobile_color_inverse_surface)));
+        mSubscribeButton.setTextColor(getColor(
+                subscribed ? R.color.mobile_color_on_surface : R.color.mobile_color_on_inverse_surface));
+
+        boolean showBell = !guest && subscribed && mNotificationStates != null && !mNotificationStates.isEmpty();
+        mBellButton.setVisibility(showBell ? View.VISIBLE : View.GONE);
+        if (showBell) {
+            boolean alertsOff = mSelectedNotificationIndex >= 0
+                    && mSelectedNotificationIndex == mNotificationStates.size() - 1;
+            mBellButton.setImageResource(alertsOff ? R.drawable.ic_mobile_bell_off : R.drawable.ic_mobile_bell);
+        }
+    }
+
+    private void maybeLoadHeaderMetadata(@Nullable List<Video> videos) {
+        if (!mHeaderEnabled || mMetadataRequested || videos == null) {
+            return;
+        }
+        Video first = null;
+        for (Video video : videos) {
+            if (video != null && !TextUtils.isEmpty(video.videoId)) {
+                first = video;
+                break;
+            }
+        }
+        if (first == null) {
+            return;
+        }
+        mMetadataRequested = true;
+        final String requestKey = mHeaderKey;
+        final Video source = first;
+        MediaServiceManager.instance().loadMetadata(source, metadata -> {
+            if (metadata == null) {
+                return;
+            }
+            runOnUiThread(() -> {
+                if (!Helpers.equals(mHeaderKey, requestKey)) {
+                    return;
+                }
+                mMetadataLoaded = true;
+                mMetadataChannelId = metadata.getChannelId();
+                mMetadataAvatarUrl = metadata.getAuthorImageUrl();
+                mMetadataSubscriberCount = metadata.getSubscriberCount();
+                mHeaderSubscribed = metadata.isSubscribed();
+                mNotificationStates = metadata.getNotificationStates();
+                mSelectedNotificationIndex = -1;
+                if (mNotificationStates != null) {
+                    for (int i = 0; i < mNotificationStates.size(); i++) {
+                        if (mNotificationStates.get(i).isSelected()) {
+                            mSelectedNotificationIndex = i;
+                            break;
+                        }
+                    }
+                }
+                if (!mTitleFromCard && !TextUtils.isEmpty(metadata.getAuthor())) {
+                    mTitleFromCard = true;
+                    mHeaderNameText = metadata.getAuthor();
+                    mTitleView.setText(mHeaderNameText);
+                }
+                applyAvatar();
+                refreshHeader();
+            });
+        });
+    }
+
+    private void onSubscribeClicked() {
+        String channelId = resolveChannelId();
+        if (TextUtils.isEmpty(channelId)) {
+            MobileSnackbar.show(this, R.string.wait_data_loading);
+            return;
+        }
+        final boolean subscribe = !isHeaderSubscribed();
+        final String name = headerName();
+
+        if (MediaServiceManager.instance().isGuestMode()) {
+            Video channel = buildHeaderChannel();
+            GuestLibrary.instance().setFollowing(channel, subscribe);
+            mHeaderSubscribed = subscribe;
+            refreshHeader();
+            WatchActionFeedback.confirmSubscription(this, subscribe, name, this::onSubscribeClicked);
+            return;
+        }
+
+        MediaItemService service = YouTubeServiceManager.instance().getMediaItemService();
+        Observable<Void> action = subscribe
+                ? service.subscribeObserve(channelId) : service.unsubscribeObserve(channelId);
+        RxHelper.execute(action, error -> runOnUiThread(() -> {
+            String message = error.getLocalizedMessage() != null
+                    ? error.getLocalizedMessage() : getString(R.string.mobile_rating_not_saved);
+            MobileSnackbar.show(this, message, null, null);
+        }));
+        mHeaderSubscribed = subscribe;
+        refreshHeader();
+        WatchActionFeedback.confirmSubscription(this, subscribe, name, this::onSubscribeClicked);
+    }
+
+    private void showNotificationsDialog() {
+        if (mNotificationStates == null || mNotificationStates.isEmpty()) {
+            return;
+        }
+        int size = mNotificationStates.size();
+        CharSequence[] titles = new CharSequence[size];
+        for (int i = 0; i < size; i++) {
+            titles[i] = mNotificationStates.get(i).getTitle();
+        }
+        new MaterialAlertDialogBuilder(this, R.style.MobileAlertDialog)
+                .setTitle(R.string.header_notifications)
+                .setSingleChoiceItems(titles, mSelectedNotificationIndex, (dialog, which) -> {
+                    NotificationState state = mNotificationStates.get(which);
+                    MediaServiceManager.instance().setNotificationState(state, error -> runOnUiThread(() -> {
+                        String message = error.getLocalizedMessage() != null
+                                ? error.getLocalizedMessage() : getString(R.string.mobile_rating_not_saved);
+                        MobileSnackbar.show(this, message, null, null);
+                    }));
+                    mSelectedNotificationIndex = which;
+                    mHeaderSubscribed = true;
+                    refreshHeader();
+                    dialog.dismiss();
+                })
+                .setNegativeButton(android.R.string.cancel, null)
+                .show();
     }
 
     private void setupGrid() {
@@ -607,6 +916,9 @@ public class MobileChannelActivity extends MobileActivity
             if (content && section != null) {
                 section.group = group; // NEWTUBE(shorts): the next page's anchor
                 section.topUp.onPageLanded(shortsDropped);
+                if (mHeaderEnabled && !mMetadataRequested) {
+                    maybeLoadHeaderMetadata(shown);
+                }
             }
 
             // A SYNC/REMOVE for an unknown section (e.g. the just-watched video's position

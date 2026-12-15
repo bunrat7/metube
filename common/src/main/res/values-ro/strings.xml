@@ -425,6 +425,7 @@
     <string name="add_video_to_new_playlist">Adaugă într-o listă de redare nouă </string>
     <string name="cant_delete_empty_playlist">Nu se poate șterge o listă de redare goală</string>
     <string name="playlist">Liste de redare</string>
+    <string name="guest_watch_later">De urmărit mai târziu</string>
     <string name="rename_playlist">Redenumește lista de redare</string>
     <string name="cant_rename_empty_playlist">Nu se poate redenumi o listă de redare goală</string>
     <string name="cant_rename_foreign_playlist">Nu se poate redenumi o listă de redare goală necunoscută</string>

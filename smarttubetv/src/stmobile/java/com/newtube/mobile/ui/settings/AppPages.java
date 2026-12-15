@@ -30,6 +30,7 @@ import com.liskovsoft.smartyoutubetv2.common.utils.ClickbaitRemover;
 import com.liskovsoft.smartyoutubetv2.tv.R;
 import com.liskovsoft.youtubeapi.service.internal.MediaServiceData;
 import com.newtube.mobile.CardMenuMigration;
+import com.newtube.mobile.LauncherBranding;
 import com.newtube.mobile.prefs.MeTubePrefs;
 import com.newtube.mobile.ui.common.MobileSnackbar;
 import com.newtube.mobile.ui.common.ThemeMode;
@@ -91,6 +92,18 @@ final class AppPages {
         rows.add(SettingsRow.toggle(context.getString(R.string.mobile_settings_24_hour),
                 context.getString(R.string.mobile_settings_24_hour_summary),
                 generalData::is24HourLocaleEnabled, generalData::set24HourLocaleEnabled).needsRestart());
+
+        // MeTube(fork): cosmetic launcher camouflage only. Clearly labelled so nobody mistakes
+        // it for a different app or a change to the package.
+        final MeTubePrefs generalPrefs = MeTubePrefs.instance(context);
+        rows.add(SettingsRow.divider());
+        rows.add(SettingsRow.toggle(context.getString(R.string.mobile_settings_launcher_camouflage),
+                context.getString(R.string.mobile_settings_launcher_camouflage_summary),
+                generalPrefs::isLauncherCamouflageEnabled, on -> {
+                    generalPrefs.setLauncherCamouflageEnabled(on);
+                    LauncherBranding.apply(context);
+                }));
+        rows.add(SettingsRow.note(context.getString(R.string.mobile_settings_launcher_camouflage_note)));
 
         return new SettingsPages.Page(context.getString(R.string.mobile_settings_general), rows);
     }
@@ -245,6 +258,12 @@ final class AppPages {
                     mainUIData.setChannelCategorySorting(sorting);
                     BrowsePresenter.instance(context).updateChannelSorting();
                 }));
+
+        final MeTubePrefs feedPrefs = MeTubePrefs.instance(context);
+        rows.add(SettingsRow.divider());
+        rows.add(SettingsRow.toggle(context.getString(R.string.mobile_settings_channel_header),
+                context.getString(R.string.mobile_settings_channel_header_summary),
+                feedPrefs::isChannelHeaderEnhanced, feedPrefs::setChannelHeaderEnhanced));
 
         return new SettingsPages.Page(context.getString(R.string.mobile_settings_feeds), rows);
     }
@@ -457,33 +476,64 @@ final class AppPages {
         List<SettingsRow> rows = new ArrayList<>();
         GeneralData generalData = GeneralData.instance(context);
         SearchData searchData = SearchData.instance(context);
+        MeTubePrefs prefs = MeTubePrefs.instance(context);
         boolean signedIn = MediaServiceManager.instance().getSelectedAccount() != null;
+        boolean guest = MediaServiceManager.instance().isGuestMode();
 
-        rows.add(SettingsRow.<Integer>choice(context.getString(R.string.mobile_settings_watch_history))
-                .option(context.getString(R.string.mobile_settings_watch_history_auto),
-                        context.getString(R.string.mobile_settings_watch_history_auto_desc), GeneralData.HISTORY_AUTO)
-                .option(context.getString(R.string.mobile_settings_watch_history_on),
-                        context.getString(R.string.mobile_settings_watch_history_on_desc), GeneralData.HISTORY_ENABLED)
-                .option(context.getString(R.string.mobile_settings_watch_history_off),
-                        context.getString(R.string.mobile_settings_watch_history_off_desc), GeneralData.HISTORY_DISABLED)
-                .bind(generalData::getHistoryState, state -> {
-                    generalData.setHistoryState(state);
-                    MediaServiceManager.instance().enableHistory(state == GeneralData.HISTORY_AUTO || state == GeneralData.HISTORY_ENABLED);
-                }));
-
-        if (signedIn) {
+        if (guest) {
+            rows.add(SettingsRow.note(context.getString(R.string.mobile_settings_guest_history_note)));
             rows.add(SettingsRow.action(context.getString(R.string.mobile_settings_clear_watch_history),
-                    context.getString(R.string.mobile_settings_clear_watch_history_summary),
+                    context.getString(R.string.mobile_settings_clear_watch_history_guest_summary),
                     page -> confirm(page, R.string.mobile_settings_clear_watch_history_confirm,
-                            R.string.mobile_settings_clear_watch_history_body, R.string.mobile_settings_clear,
+                            R.string.mobile_settings_clear_watch_history_guest_body, R.string.mobile_settings_clear,
                             () -> MediaServiceManager.instance().clearHistory(context, () ->
                                     MobileSnackbar.show(context, R.string.mobile_settings_cleared)))));
+        } else {
+            rows.add(SettingsRow.<Integer>choice(context.getString(R.string.mobile_settings_watch_history))
+                    .option(context.getString(R.string.mobile_settings_watch_history_auto),
+                            context.getString(R.string.mobile_settings_watch_history_auto_desc), GeneralData.HISTORY_AUTO)
+                    .option(context.getString(R.string.mobile_settings_watch_history_on),
+                            context.getString(R.string.mobile_settings_watch_history_on_desc), GeneralData.HISTORY_ENABLED)
+                    .option(context.getString(R.string.mobile_settings_watch_history_off),
+                            context.getString(R.string.mobile_settings_watch_history_off_desc), GeneralData.HISTORY_DISABLED)
+                    .bind(generalData::getHistoryState, state -> {
+                        generalData.setHistoryState(state);
+                        MediaServiceManager.instance().enableHistory(state == GeneralData.HISTORY_AUTO || state == GeneralData.HISTORY_ENABLED);
+                    }));
+
+            if (signedIn) {
+                rows.add(SettingsRow.action(context.getString(R.string.mobile_settings_clear_watch_history),
+                        context.getString(R.string.mobile_settings_clear_watch_history_summary),
+                        page -> confirm(page, R.string.mobile_settings_clear_watch_history_confirm,
+                                R.string.mobile_settings_clear_watch_history_body, R.string.mobile_settings_clear,
+                                () -> MediaServiceManager.instance().clearHistory(context, () ->
+                                        MobileSnackbar.show(context, R.string.mobile_settings_cleared)))));
+            }
         }
 
+        // MeTube(fork): privacy posture. Telemetry is blocked by default; watch-history
+        // reporting is a separate opt-in layer on top of that.
         rows.add(SettingsRow.divider());
+        rows.add(SettingsRow.header(context.getString(R.string.mobile_settings_privacy_tracking)));
+        rows.add(SettingsRow.toggle(context.getString(R.string.mobile_settings_telemetry),
+                context.getString(R.string.mobile_settings_telemetry_summary),
+                prefs::isTelemetryBlocked, prefs::setTelemetryBlocked));
+        rows.add(SettingsRow.toggle(context.getString(R.string.mobile_settings_report_watch_history),
+                context.getString(R.string.mobile_settings_report_watch_history_summary),
+                prefs::isWatchHistoryReportingEnabled, prefs::setWatchHistoryReportingEnabled));
+        rows.add(SettingsRow.toggle(context.getString(R.string.mobile_settings_sanitize_links),
+                context.getString(R.string.mobile_settings_sanitize_links_summary),
+                prefs::isLinkSanitizingEnabled, prefs::setLinkSanitizingEnabled));
 
-        // The searches NewTube keeps on the phone (signed in or not); Search also clears them
+        rows.add(SettingsRow.divider());
+        rows.add(SettingsRow.header(context.getString(R.string.mobile_settings_privacy_watch_later)));
+        rows.add(SettingsRow.toggle(context.getString(R.string.mobile_settings_auto_remove_watched),
+                context.getString(R.string.mobile_settings_auto_remove_watched_summary),
+                prefs::isAutoRemoveWatchedEnabled, prefs::setAutoRemoveWatchedEnabled));
+
+        // The searches MeTube keeps on the phone (signed in or not); Search also clears them
         // whenever it closes while this is on, as the old dialog did when it closed.
+        rows.add(SettingsRow.divider());
         rows.add(SettingsRow.toggle(context.getString(R.string.mobile_settings_search_history_off),
                 context.getString(R.string.mobile_settings_search_history_off_summary),
                 searchData::isSearchHistoryDisabled, off -> {
@@ -565,12 +615,24 @@ final class AppPages {
                     MobileSnackbar.show(context, R.string.mobile_settings_backup_done);
                 }));
 
-        rows.add(SettingsRow.action(context.getString(R.string.mobile_settings_restore),
-                restorePath != null ? context.getString(R.string.mobile_settings_restore_summary, shortPath(restorePath)) : null,
-                page -> {
-                    BackupSettingsPresenter.instance(page.requireContext()).restoreLocal();
-                    BackupSettingsPresenter.unhold();
-                }));
+        if (com.liskovsoft.sharedutils.helpers.AppInfoHelpers.getRealSdkVersion(context) > 29) {
+            // MeTube(fork): Android 11+ exports go to shared Documents/SmartTubeBackup via
+            // MediaStore; after a reinstall (new signing key) the app can no longer list
+            // them directly, so restore through the system file picker.
+            rows.add(SettingsRow.action(context.getString(R.string.mobile_settings_restore_file),
+                    context.getString(R.string.mobile_settings_restore_file_summary),
+                    page -> {
+                        BackupSettingsPresenter.instance(page.requireContext()).restoreLocalFromFile();
+                        BackupSettingsPresenter.unhold();
+                    }));
+        } else {
+            rows.add(SettingsRow.action(context.getString(R.string.mobile_settings_restore),
+                    restorePath != null ? context.getString(R.string.mobile_settings_restore_summary, shortPath(restorePath)) : null,
+                    page -> {
+                        BackupSettingsPresenter.instance(page.requireContext()).restoreLocal();
+                        BackupSettingsPresenter.unhold();
+                    }));
+        }
 
         rows.add(SettingsRow.<Integer>choice(context.getString(R.string.mobile_settings_auto_backup))
                 .option(context.getString(R.string.mobile_settings_auto_backup_off), -1)

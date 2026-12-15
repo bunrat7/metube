@@ -13,6 +13,7 @@ import com.liskovsoft.smartyoutubetv2.common.app.models.playback.manager.PlayerU
 import com.liskovsoft.smartyoutubetv2.common.app.models.playback.service.VideoStateService.State;
 import com.liskovsoft.smartyoutubetv2.common.app.presenters.AppDialogPresenter;
 import com.liskovsoft.smartyoutubetv2.common.exoplayer.selector.FormatItem;
+import com.liskovsoft.smartyoutubetv2.common.misc.ForkPolicy;
 import com.liskovsoft.smartyoutubetv2.common.misc.MediaServiceManager;
 import com.liskovsoft.smartyoutubetv2.common.misc.ScreensaverManager;
 import com.liskovsoft.smartyoutubetv2.common.prefs.GeneralData;
@@ -38,6 +39,8 @@ public class VideoStateController extends BasePlayerController {
     private final Runnable mUpdateHistory = this::saveState;
     private long mNewVideoTimeMs;
     private final PreviousRestartGate mPrevGate = new PreviousRestartGate();
+    /** MeTube(fork, issue #148): videos already auto-removed from Watch Later this session. */
+    private final java.util.Set<String> mAutoRemovedWatched = new java.util.HashSet<>();
 
     /**
      * Fired after user clicked on video in browse activity<br/>
@@ -747,7 +750,12 @@ public class VideoStateController extends BasePlayerController {
             return;
         }
 
-        if (getMediaServiceData().isContentHidden(MediaServiceData.CONTENT_WATCHED_WATCH_LATER) && video.percentWatched > 95) { // remove fully watched
+        boolean autoRemove = ForkPolicy.isAutoRemoveWatchedEnabled() && video.percentWatched >= 90;
+        boolean hiddenWatched = getMediaServiceData().isContentHidden(MediaServiceData.CONTENT_WATCHED_WATCH_LATER)
+                && video.percentWatched > 95;
+
+        if ((autoRemove || hiddenWatched) && video.videoId != null && mAutoRemovedWatched.add(video.videoId)) {
+            // MeTube(fork, issue #148): opt-in auto-remove of watched videos from Watch Later.
             MediaServiceManager.instance().removeFromWatchLaterPlaylist(video);
         }
 

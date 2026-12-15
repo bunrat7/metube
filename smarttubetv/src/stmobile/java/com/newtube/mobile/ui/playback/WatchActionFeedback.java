@@ -4,6 +4,8 @@ import android.app.Activity;
 import android.text.TextUtils;
 
 import com.liskovsoft.smartyoutubetv2.common.app.presenters.YTSignInPresenter;
+import com.liskovsoft.smartyoutubetv2.common.misc.GuestLibrary;
+import com.liskovsoft.smartyoutubetv2.common.misc.MediaServiceManager;
 import com.liskovsoft.smartyoutubetv2.tv.R;
 import com.liskovsoft.youtubeapi.service.YouTubeSignInService;
 import com.newtube.mobile.ui.common.MobileSnackbar;
@@ -15,7 +17,7 @@ import com.newtube.mobile.ui.common.MobileSnackbar;
  * flipped the button silently (and signed out it quietly keeps a LOCAL subscription); now it says
  * which channel, with Undo.
  */
-final class WatchActionFeedback {
+public final class WatchActionFeedback {
     private WatchActionFeedback() {
     }
 
@@ -24,7 +26,8 @@ final class WatchActionFeedback {
      * must not go on - the shared controller would only add its own Toast). Signed in: false.
      */
     static boolean blockIfSignedOut(Activity activity, int messageRes) {
-        if (YouTubeSignInService.instance().isSigned()) {
+        if (YouTubeSignInService.instance().isSigned() || MediaServiceManager.instance().isGuestMode()) {
+            // MeTube(fork, issue #119): guest mode never shows a sign-in prompt.
             return false;
         }
         MobileSnackbar.show(activity, activity.getString(messageRes),
@@ -51,9 +54,13 @@ final class WatchActionFeedback {
         MobileSnackbar.show(activity, R.string.mobile_rate_not_ready);
     }
 
-    static void confirmSubscription(Activity activity, boolean subscribed, String channel, Runnable undo) {
+    public static void confirmSubscription(Activity activity, boolean subscribed, String channel, Runnable undo) {
         String text;
-        if (TextUtils.isEmpty(channel)) {
+        if (MediaServiceManager.instance().isGuestMode()) {
+            text = TextUtils.isEmpty(channel)
+                    ? activity.getString(subscribed ? R.string.followed_channel_name : R.string.unfollowed_channel_name, "")
+                    : activity.getString(subscribed ? R.string.followed_channel_name : R.string.unfollowed_channel_name, channel);
+        } else if (TextUtils.isEmpty(channel)) {
             text = activity.getString(subscribed ? R.string.mobile_subscribed : R.string.mobile_unsubscribed);
         } else {
             text = activity.getString(subscribed ? R.string.mobile_subscribed_to : R.string.mobile_unsubscribed_from,

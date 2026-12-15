@@ -1,8 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- NewTube adaptive launcher icon (alt/activity-alias variant), overrides
-     @mipmap/app_icon_alt for stmobile. Same NewTube mark as app_icon. -->
+<!-- MeTube(fork) camouflage adaptive icon (API 26+): classic red/white play mark. -->
 <adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
-    <background android:drawable="@drawable/ic_launcher_background" />
+    <background android:drawable="@drawable/ic_launcher_background_alt" />
     <foreground android:drawable="@drawable/ic_launcher_foreground" />
     <monochrome android:drawable="@drawable/ic_launcher_monochrome" />
 </adaptive-icon>

@@ -32,6 +32,7 @@ import com.liskovsoft.smartyoutubetv2.common.app.views.ChannelUploadsView;
 import com.liskovsoft.smartyoutubetv2.common.app.views.PlaybackView;
 import com.liskovsoft.smartyoutubetv2.common.misc.NetPath;
 import com.liskovsoft.smartyoutubetv2.common.misc.PhoneUi;
+import com.liskovsoft.smartyoutubetv2.common.misc.GuestLibrary;
 import com.liskovsoft.smartyoutubetv2.common.misc.MediaServiceManager;
 import com.liskovsoft.smartyoutubetv2.common.misc.VideoDownloads;
 import com.liskovsoft.smartyoutubetv2.common.misc.StreamReminderService;
@@ -163,7 +164,43 @@ public class VideoMenuPresenter extends BaseMenuPresenter {
         mVideo = video;
         sVideoHolder = new WeakReference<>(video);
 
+        if (MediaServiceManager.instance().isGuestMode() && getContext() != null) {
+            // MeTube(fork, issue #119): guest menu is entirely local. Watch later and playlists come
+            // from the guest library, account-only network actions are skipped.
+            mPlaylistInfos = GuestLibrary.instance().getPlaylistInfos(video.videoId, null);
+            prepareAndShowDialogGuest();
+            return;
+        }
+
         MediaServiceManager.instance().authCheck(this::bootstrapPrepareAndShowDialogSigned, this::prepareAndShowDialogUnsigned);
+    }
+
+    private void prepareAndShowDialogGuest() {
+        if (getContext() == null) {
+            return;
+        }
+
+        appendReturnToBackgroundVideoButton();
+
+        for (Long menuItem : MainUIData.instance(getContext()).getMenuItemsOrdered()) {
+            if (menuItem == MainUIData.MENU_ITEM_NOT_INTERESTED
+                    || menuItem == MainUIData.MENU_ITEM_NOT_RECOMMEND_CHANNEL
+                    || menuItem == MainUIData.MENU_ITEM_REMOVE_FROM_SUBSCRIPTIONS
+                    || menuItem == MainUIData.MENU_ITEM_PLAYLIST_ORDER
+                    || menuItem == MainUIData.MENU_ITEM_TOGGLE_HISTORY
+                    || menuItem == MainUIData.MENU_ITEM_SAVE_REMOVE_PLAYLIST) {
+                continue;
+            }
+            MenuAction menuAction = mMenuMapping.get(menuItem);
+            if (menuAction != null) {
+                menuAction.run();
+            }
+        }
+
+        if (!mDialogPresenter.isEmpty()) {
+            String title = mVideo != null ? mVideo.getTitle() : null;
+            mDialogPresenter.showDialog(title);
+        }
     }
 
     private void bootstrapPrepareAndShowDialogSigned() {
@@ -288,6 +325,22 @@ public class VideoMenuPresenter extends BaseMenuPresenter {
         Context context = getContext();
         closeDialog();
 
+        if (MediaServiceManager.instance().isGuestMode()) {
+            GuestLibrary.instance().removeFromPlaylist(playlistId, video.videoId);
+            if (callback != null) {
+                callback.onItemAction(video, VideoMenuCallback.ACTION_REMOVE_FROM_PLAYLIST);
+            }
+            BrowsePresenter.instance(context).onPlaylistEdited();
+            confirm(context.getString(R.string.removed_from, playlistTitle),
+                    context.getString(R.string.action_undo),
+                    () -> {
+                        GuestLibrary.instance().addToPlaylist(playlistId, video);
+                        BrowsePresenter.instance(context).onPlaylistEdited();
+                        confirm(context.getString(R.string.added_to, playlistTitle));
+                    });
+            return;
+        }
+
         RxHelper.disposeActions(mAddToPlaylistAction);
         mAddToPlaylistAction = RxHelper.execute(mMediaItemService.removeFromPlaylistObserve(playlistId, video.videoId),
                 error -> confirm(context.getString(R.string.feedback_failed)),
@@ -306,6 +359,12 @@ public class VideoMenuPresenter extends BaseMenuPresenter {
 
     /** Undo puts the video back in the playlist; the list shows it again on its next load. */
     private void undoRemoveFromOwnPlaylist(Context context, Video video, String playlistId, String playlistTitle) {
+        if (MediaServiceManager.instance().isGuestMode()) {
+            GuestLibrary.instance().addToPlaylist(playlistId, video);
+            BrowsePresenter.instance(context).onPlaylistEdited();
+            confirm(context.getString(R.string.added_to, playlistTitle));
+            return;
+        }
         Observable<Void> addObserve = video.mediaItem != null ?
                 mMediaItemService.addToPlaylistObserve(playlistId, video.mediaItem) : mMediaItemService.addToPlaylistObserve(playlistId, video.videoId);
         RxHelper.disposeActions(mAddToPlaylistAction);
@@ -716,6 +775,9 @@ public class VideoMenuPresenter extends BaseMenuPresenter {
         } else {
             MessageHelpers.showMessage(getContext(), R.string.removed_from_history);
         }
+        if (MediaServiceManager.instance().isGuestMode()) {
+            GuestLibrary.instance().removeHistory(mVideo.videoId);
+        }
         VideoStateService stateService = VideoStateService.instance(getContext());
         stateService.removeByVideoId(mVideo.videoId);
     }
@@ -918,6 +980,14 @@ public class VideoMenuPresenter extends BaseMenuPresenter {
             return;
         }
 
+        if (MediaServiceManager.instance().isGuestMode()) {
+            mVideo.isSubscribed = GuestLibrary.instance().isFollowing(mVideo);
+            mDialogPresenter.appendSingleButton(
+                    UiOptionItem.from(getContext().getString(mVideo.isSubscribed ? R.string.following : R.string.follow_channel),
+                            optionItem -> toggleSubscribe()));
+            return;
+        }
+
         mVideo.isSubscribed = mVideo.isSubscribed || mVideo.belongsToSubscriptions() || mVideo.belongsToChannelUploads();
 
         mDialogPresenter.appendSingleButton(
@@ -1099,6 +1169,27 @@ public class VideoMenuPresenter extends BaseMenuPresenter {
     }
 
     private void addRemoveFromPlaylist(String playlistId, String playlistTitle, boolean add) {
+        if (MediaServiceManager.instance().isGuestMode()) {
+            GuestLibrary library = GuestLibrary.instance();
+            if (add) {
+                library.addToPlaylist(playlistId, mVideo);
+            } else {
+                if (mCallback != null && Helpers.equals(mVideo.playlistId, playlistId)) {
+                    mCallback.onItemAction(mVideo, VideoMenuCallback.ACTION_REMOVE_FROM_PLAYLIST);
+                }
+                library.removeFromPlaylist(playlistId, mVideo.videoId);
+            }
+            for (PlaylistInfo info : mPlaylistInfos != null ? mPlaylistInfos : java.util.Collections.<PlaylistInfo>emptyList()) {
+                if (info instanceof GuestLibrary.GuestPlaylistInfo && playlistId.equals(info.getPlaylistId())) {
+                    ((GuestLibrary.GuestPlaylistInfo) info).setSelected(add);
+                }
+            }
+            BrowsePresenter.instance(getContext()).onPlaylistEdited();
+            mDialogPresenter.closeDialog();
+            MessageHelpers.showMessage(getContext(), getContext().getString(add ? R.string.added_to : R.string.removed_from, playlistTitle));
+            return;
+        }
+
         RxHelper.disposeActions(mAddToPlaylistAction);
         if (add) {
             Observable<Void> editObserve = mVideo.mediaItem != null ?
@@ -1182,6 +1273,11 @@ public class VideoMenuPresenter extends BaseMenuPresenter {
         VideoMenuCallback callback = mCallback;
         closeDialog();
 
+        if (MediaServiceManager.instance().isGuestMode()) {
+            toggleFollowGuest(video, callback);
+            return;
+        }
+
         if (video.isSynced || video.isSubscribed || video.isChannel() || (!getSignInService().isSigned() && video.channelId != null)) {
             toggleSubscribePhone(video, callback, null);
         } else {
@@ -1190,6 +1286,29 @@ public class VideoMenuPresenter extends BaseMenuPresenter {
                 toggleSubscribePhone(video, callback, null);
             });
         }
+    }
+
+    /**
+     * MeTube(fork, issue #119): guest follow is a local list; no sign-in prompt, no network.
+     */
+    private void toggleFollowGuest(Video video, VideoMenuCallback callback) {
+        GuestLibrary library = GuestLibrary.instance();
+        boolean follow = !library.isFollowing(video);
+        library.setFollowing(video, follow);
+        video.isSubscribed = follow;
+        if (!follow && callback != null) {
+            callback.onItemAction(video, VideoMenuCallback.ACTION_UNSUBSCRIBE);
+        }
+        String channel = video.getAuthor();
+        String message = channel == null
+                ? getContext().getString(follow ? R.string.followed_channel_name : R.string.unfollowed_channel_name, "")
+                : getContext().getString(follow ? R.string.followed_channel_name : R.string.unfollowed_channel_name, channel);
+        confirm(message, getContext().getString(R.string.action_undo), () -> {
+            library.setFollowing(video, !follow);
+            video.isSubscribed = !follow;
+            BrowsePresenter.instance(getContext()).refresh(false);
+        });
+        BrowsePresenter.instance(getContext()).refresh(false);
     }
 
     private void toggleSubscribePhone(Video video, VideoMenuCallback callback, Runnable onDone) {
@@ -1231,6 +1350,11 @@ public class VideoMenuPresenter extends BaseMenuPresenter {
 
     private void toggleSubscribe(Video video) {
         if (video == null) {
+            return;
+        }
+
+        if (MediaServiceManager.instance().isGuestMode()) {
+            toggleFollowGuest(video, mCallback);
             return;
         }
 

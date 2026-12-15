@@ -3,6 +3,7 @@ package com.newtube.mobile.player;
 import androidx.annotation.Nullable;
 
 import com.liskovsoft.mediaserviceinterfaces.data.MediaFormat;
+import com.liskovsoft.smartyoutubetv2.common.exoplayer.selector.track.SubtitleTrack;
 import com.liskovsoft.mediaserviceinterfaces.data.MediaItemFormatInfo;
 import com.liskovsoft.youtubeapi.formatbuilders.mpdbuilder.YouTubeMPDBuilder;
 import com.liskovsoft.youtubeapi.service.data.YouTubeMediaItemFormatInfo;
@@ -71,8 +72,11 @@ final class DirectMpd {
         }
         Recorder recorder = new Recorder();
         try {
-            return YouTubeMPDBuilder.writeTo(formatInfo, recorder) && recorder.isComplete()
-                    ? recorder : null;
+            if (!YouTubeMPDBuilder.writeTo(formatInfo, recorder) || !recorder.isComplete()) {
+                return null;
+            }
+            recorder.markTranslatedSubtitles();
+            return recorder;
         } catch (RuntimeException e) {
             return null;
         }
@@ -92,6 +96,40 @@ final class DirectMpd {
 
         Replay replay() {
             return new Replay(mEvents);
+        }
+
+        /**
+         * NEWTUBE(#188): the generated MPD keeps every auto-translate track as a plain
+         * AdaptationSet (its BaseURL carries {@code tlang=}). Tag its {@code lang} attribute so
+         * Media3 hands the caption sheet a label that distinguishes translated tracks from the
+         * video's own auto-generated captions.
+         */
+        void markTranslatedSubtitles() {
+            for (int i = 0; i < mEvents.size(); i++) {
+                Event start = mEvents.get(i);
+                if (start.type != XmlPullParser.START_TAG || !"AdaptationSet".equals(start.name)) {
+                    continue;
+                }
+                int depth = 1;
+                boolean translated = false;
+                for (int j = i + 1; j < mEvents.size() && depth > 0; j++) {
+                    Event event = mEvents.get(j);
+                    if (event.type == XmlPullParser.START_TAG) {
+                        depth++;
+                    } else if (event.type == XmlPullParser.END_TAG) {
+                        depth--;
+                    } else if (event.type == XmlPullParser.TEXT && event.text != null
+                            && event.text.contains("tlang=")) {
+                        translated = true;
+                    }
+                }
+                if (translated) {
+                    String lang = start.attributeValue("lang");
+                    if (lang != null) {
+                        start.setAttributeValue("lang", SubtitleTrack.markTranslated(lang));
+                    }
+                }
+            }
         }
 
         @Override
@@ -322,6 +360,16 @@ final class DirectMpd {
                 }
             }
             return null;
+        }
+
+        void setAttributeValue(String attributeName, String value) {
+            for (int i = mAttributeCount - 1; i >= 0; i--) {
+                if (mAttributes[i * 2].equals(attributeName)) {
+                    mAttributes[i * 2 + 1] = value;
+                    return;
+                }
+            }
+            addAttribute(attributeName, value);
         }
     }
 

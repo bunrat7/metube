@@ -9,6 +9,12 @@ public class SubtitleTrack extends MediaTrack {
     private static final Pattern TRIM_PATTERN1 = Pattern.compile(" \\(.*\\) - .*");
     private static final Pattern TRIM_PATTERN2 = Pattern.compile(" - .*");
     private static final Pattern MARKER_PATTERN = Pattern.compile(".$");
+    /**
+     * NEWTUBE(#188): marks an auto-translated caption track. It is inserted *before* the
+     * trailing auto-generated marker ("Spanish\u2063*") so {@link #isAuto(String)} keeps working
+     * while the caption sheet can tell translated tracks from the video's own auto captions.
+     */
+    public static final String TRANSLATED_MARKER = "\u2063";
 
     public SubtitleTrack(int rendererIndex) {
         super(rendererIndex);
@@ -30,18 +36,43 @@ public class SubtitleTrack extends MediaTrack {
     }
 
     /**
-     * Removes auto translate marker
+     * Removes auto generated / auto translate markers
      */
     private static String trimMarker(String language) {
-        if (language != null && language.endsWith(TranslatedCaptionTrack.TRANSLATE_MARKER)) {
-            return Helpers.replace(language, MARKER_PATTERN, "");
-        } else {
-            return language;
+        if (language == null) {
+            return null;
         }
+        String result = language.replace(TRANSLATED_MARKER, "");
+        if (result.endsWith(TranslatedCaptionTrack.TRANSLATE_MARKER)) {
+            result = Helpers.replace(result, MARKER_PATTERN, "");
+        }
+        return result;
     }
 
     public static boolean isAuto(String language) {
         return hasMarker(language);
+    }
+
+    /** NEWTUBE(#188): true when the track carries the auto-translated marker. */
+    public static boolean isTranslated(String language) {
+        return language != null && language.contains(TRANSLATED_MARKER);
+    }
+
+    /** NEWTUBE(#188): tags an auto-translated track, before the trailing "*". */
+    public static String markTranslated(String language) {
+        if (language == null || isTranslated(language)) {
+            return language;
+        }
+        if (language.endsWith(TranslatedCaptionTrack.TRANSLATE_MARKER)) {
+            return language.substring(0, language.length() - 1)
+                    + TRANSLATED_MARKER + TranslatedCaptionTrack.TRANSLATE_MARKER;
+        }
+        return language + TRANSLATED_MARKER;
+    }
+
+    /** NEWTUBE(#188): user-visible name without the internal track markers. */
+    public static String stripMarkers(String language) {
+        return trimMarker(language);
     }
 
     private static boolean hasMarker(String language) {

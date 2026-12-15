@@ -100,7 +100,48 @@
             android:launchMode="singleTop"
             android:configChanges="screenSize|smallestScreenSize|screenLayout|orientation|layoutDirection|uiMode"
             android:theme="@style/Theme.NewTube"
-            tools:replace="android:launchMode,android:configChanges" />
+            tools:replace="android:launchMode,android:configChanges">
+            <!-- MeTube(fork): the launcher entry is owned by the two activity-aliases below so
+                 the label/icon can be swapped at runtime (LauncherBranding). -->
+            <intent-filter tools:node="remove">
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+
+        <!-- MeTube(fork): default launcher identity (black-and-white play icon). -->
+        <activity-alias
+            android:name="com.newtube.mobile.MeTubeLauncher"
+            android:enabled="true"
+            android:exported="true"
+            android:icon="@mipmap/app_icon"
+            android:label="@string/app_name"
+            android:roundIcon="@mipmap/app_icon"
+            android:targetActivity="com.liskovsoft.smartyoutubetv2.tv.ui.main.SplashActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <!-- MeTube(fork): optional cosmetic camouflage alias (classic YouTube label/icon).
+             Disabled until the user turns on Settings > General > "Show YouTube name and icon". -->
+        <activity-alias
+            android:name="com.newtube.mobile.YouTubeLauncher"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/app_icon_alt"
+            android:label="@string/mobile_launcher_camouflage_label"
+            android:roundIcon="@mipmap/app_icon_alt"
+            android:targetActivity="com.liskovsoft.smartyoutubetv2.tv.ui.main.SplashActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
 
         <activity
             android:name="com.newtube.mobile.ui.browse.MobileBrowseActivity"

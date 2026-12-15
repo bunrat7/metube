@@ -35,6 +35,9 @@
     <!-- Watch page (portrait content under the video) -->
     <dimen name="mobile_watch_content_padding">12dp</dimen>
     <dimen name="mobile_watch_avatar_size">40dp</dimen>
+    <!-- MeTube(fork, issue #188): channel page header. -->
+    <dimen name="mobile_channel_banner_height">112dp</dimen>
+    <dimen name="mobile_channel_header_avatar">64dp</dimen>
     <dimen name="mobile_watch_related_thumb_width">160dp</dimen>
     <dimen name="mobile_watch_related_thumb_height">90dp</dimen>
     <!-- NEWTUBE(comments-panel): a comment's avatar; its text column starts 12dp after it. -->

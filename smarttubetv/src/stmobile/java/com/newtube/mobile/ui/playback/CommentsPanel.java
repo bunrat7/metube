@@ -37,6 +37,7 @@ import com.liskovsoft.mediaserviceinterfaces.data.CommentItem;
 import com.liskovsoft.mediaserviceinterfaces.oauth.Account;
 import com.liskovsoft.sharedutils.helpers.Helpers;
 import com.liskovsoft.sharedutils.rx.RxHelper;
+import com.liskovsoft.smartyoutubetv2.common.misc.MediaServiceManager;
 import com.liskovsoft.smartyoutubetv2.common.utils.LoadFailure;
 import com.liskovsoft.smartyoutubetv2.tv.R;
 import com.liskovsoft.youtubeapi.service.YouTubeServiceManager;
@@ -1450,10 +1451,15 @@ final class CommentsPanel implements CommentsAdapter.Listener, CommentsPanelLayo
     // Row actions
     // ---------------------------------------------------------------------------------
 
+    private boolean isGuestMode() {
+        return MediaServiceManager.instance().isGuestMode();
+    }
+
     @Override
     public void onLikeClicked(CommentsAdapter.Entry entry) {
         // Stored comments have nothing to send to: the like is a local, visual toggle only.
-        if (!mLocalOnly && WatchActionFeedback.blockIfSignedOut(mActivity, R.string.mobile_comments_sign_in_to_like)) {
+        // MeTube(fork, issue #119): guest mode has no account; comment likes stay local and silent.
+        if (!mLocalOnly && !isGuestMode() && WatchActionFeedback.blockIfSignedOut(mActivity, R.string.mobile_comments_sign_in_to_like)) {
             return;
         }
         // NEWTUBE(haptics): the like takes effect - the watch page's like clicks the same way.
@@ -1470,7 +1476,7 @@ final class CommentsPanel implements CommentsAdapter.Listener, CommentsPanelLayo
         }
         notifyEntry(entry, CommentsAdapter.PAYLOAD_LIKE);
         String key = entry.item.getNestedCommentsKey();
-        if (!mLocalOnly && key != null && mService != null) {
+        if (!mLocalOnly && !isGuestMode() && key != null && mService != null) {
             RxHelper.execute(mService.toggleLikeObserve(key));
         }
     }
@@ -1616,7 +1622,7 @@ final class CommentsPanel implements CommentsAdapter.Listener, CommentsPanelLayo
 
     @Override
     public void onComposeClicked(boolean reply) {
-        if (mPageTransition) {
+        if (mPageTransition || isGuestMode()) {
             return;
         }
         if (reply) {
@@ -1631,6 +1637,9 @@ final class CommentsPanel implements CommentsAdapter.Listener, CommentsPanelLayo
     /** Replies go to the thread's top comment; answering a reply names its author first. */
     @Override
     public void onReplyClicked(CommentsAdapter.Entry entry) {
+        if (isGuestMode()) {
+            return;
+        }
         CommentsAdapter.Entry parent = entry.isReply ? mThreadParent : entry;
         if (parent == null || mPageTransition) {
             return;
@@ -1649,6 +1658,9 @@ final class CommentsPanel implements CommentsAdapter.Listener, CommentsPanelLayo
     }
 
     private void compose(@Nullable CommentsAdapter.Entry parent, @Nullable String prefill) {
+        if (isGuestMode()) {
+            return;
+        }
         if (mReleased || mService == null || mVideoId == null || mComposer != null || mPostRequest != null
                 || !mLayout.isOpen() || parent != null && parent.item.getId() == null) {
             return;

@@ -3,7 +3,7 @@
      (com.newtube.mobile.ui.settings). Spanish in values-es. -->
 <resources>
     <!-- Shared -->
-    <string name="mobile_settings_restart_needed">Restart NewTube to apply this change</string>
+    <string name="mobile_settings_restart_needed">Restart MeTube to apply this change</string>
     <string name="mobile_settings_restart">Restart</string>
     <string name="mobile_settings_off">Off</string>
     <string name="mobile_settings_more">More</string>
@@ -130,9 +130,9 @@
     <string name="mobile_settings_watch_history_auto">Follow my YouTube setting</string>
     <string name="mobile_settings_watch_history_auto_desc">Saved if your YouTube account keeps history</string>
     <string name="mobile_settings_watch_history_on">Always save</string>
-    <string name="mobile_settings_watch_history_on_desc">Turns your YouTube watch history back on each time NewTube opens</string>
+    <string name="mobile_settings_watch_history_on_desc">Turns your YouTube watch history back on each time MeTube opens</string>
     <string name="mobile_settings_watch_history_off">Don\'t save</string>
-    <string name="mobile_settings_watch_history_off_desc">NewTube stops telling YouTube what you watch</string>
+    <string name="mobile_settings_watch_history_off_desc">MeTube stops telling YouTube what you watch</string>
     <string name="mobile_settings_clear_watch_history">Clear watch history</string>
     <string name="mobile_settings_clear_watch_history_summary">Deletes the videos you watched from your YouTube history</string>
     <string name="mobile_settings_clear_watch_history_confirm">Clear watch history?</string>
@@ -142,7 +142,7 @@
     <string name="mobile_settings_clear_search_history">Clear search history</string>
     <string name="mobile_settings_clear_search_history_summary">Deletes the searches saved on this phone</string>
     <string name="mobile_settings_clear_search_history_confirm">Clear search history?</string>
-    <string name="mobile_settings_clear_search_history_body">The searches NewTube saved on this phone are deleted. This can\'t be undone.</string>
+    <string name="mobile_settings_clear_search_history_body">The searches MeTube saved on this phone are deleted. This can\'t be undone.</string>
 
     <!-- Backup -->
     <string name="mobile_settings_backup_now">Back up now</string>
@@ -150,9 +150,11 @@
     <string name="mobile_settings_backup_done">Backup saved</string>
     <string name="mobile_settings_restore">Restore</string>
     <string name="mobile_settings_restore_summary">From a backup in %1$s</string>
+    <string name="mobile_settings_restore_file">Restore from file</string>
+    <string name="mobile_settings_restore_file_summary">Pick a MeTube backup ZIP (for example from Documents/SmartTubeBackup)</string>
     <string name="mobile_settings_auto_backup">Automatic backup</string>
     <string name="mobile_settings_auto_backup_off">Never</string>
-    <string name="mobile_settings_backup_note">A backup holds everything you set up in NewTube. What belongs to your YouTube account, like subscriptions and history, stays there.</string>
+    <string name="mobile_settings_backup_note">A backup holds everything you set up in MeTube. What belongs to your YouTube account, like subscriptions and history, stays there.</string>
 
     <!-- Playback -->
     <string name="mobile_settings_video_ends">When a video ends</string>
@@ -171,7 +173,7 @@
     <string name="mobile_settings_remember_speed_video">For each video</string>
     <string name="mobile_settings_remember_speed_all">The same for every video</string>
     <string name="mobile_settings_remember_speed_none">Don\'t remember</string>
-    <string name="mobile_settings_remember_speed_none_desc">Back to 1x each time NewTube starts</string>
+    <string name="mobile_settings_remember_speed_none_desc">Back to 1x each time MeTube starts</string>
     <string name="mobile_settings_speed_list">Speeds under More speeds</string>
     <string name="mobile_settings_speed_list_basic">A short list</string>
     <string name="mobile_settings_speed_list_fine">Fine steps</string>
@@ -210,7 +212,7 @@
     <string name="mobile_settings_loudness">Even out loudness</string>
     <string name="mobile_settings_loudness_summary">Turns loud videos down to YouTube\'s normal level</string>
     <string name="mobile_settings_player_volume">Player volume</string>
-    <string name="mobile_settings_quality_data_saver_note">With Android\'s Data Saver on, NewTube buffers less on mobile data.</string>
+    <string name="mobile_settings_quality_data_saver_note">With Android\'s Data Saver on, MeTube buffers less on mobile data.</string>
 
     <!-- Captions -->
     <string name="mobile_settings_caption_style">Style</string>
@@ -246,7 +248,7 @@
     <string name="mobile_settings_dearrow_note">DeArrow receives the IDs of the videos you see in lists.</string>
 
     <!-- Advanced -->
-    <string name="mobile_settings_advanced_note">Most people never need these. They change how NewTube streams and connects.</string>
+    <string name="mobile_settings_advanced_note">Most people never need these. They change how MeTube streams and connects.</string>
     <string name="mobile_settings_streaming">Streaming</string>
     <string name="mobile_settings_video_format">Video format</string>
     <string name="mobile_settings_buffer">Buffer</string>
@@ -278,7 +280,7 @@
     <string name="mobile_settings_chapter_popup_summary">Shows each chapter\'s name as it starts. Tap it to go to the next one</string>
     <string name="mobile_settings_network">Network</string>
     <string name="mobile_settings_proxy">Web proxy</string>
-    <string name="mobile_settings_proxy_summary">Sends NewTube\'s traffic through an HTTP or SOCKS proxy</string>
+    <string name="mobile_settings_proxy_summary">Sends MeTube\'s traffic through an HTTP or SOCKS proxy</string>
     <string name="mobile_settings_dns">Finding YouTube\'s servers</string>
     <string name="mobile_settings_dns_ipv4">IPv4 first</string>
     <string name="mobile_settings_dns_ipv4_desc">The default. Fixes networks with broken IPv6</string>
@@ -304,6 +306,28 @@
     <string name="mobile_settings_download_comments_summary">Stores the first comments for reading offline</string>
     <string name="mobile_settings_download_comments_count">Comments to save</string>
     <string name="mobile_settings_download_comments_count_value">%1$d comments</string>
+
+    <!-- MeTube(fork): privacy, channel header, captions menu and launcher camouflage -->
+    <string name="mobile_settings_privacy_tracking">Tracking and network</string>
+    <string name="mobile_settings_privacy_watch_later">Watch later</string>
+    <string name="mobile_settings_guest_history_note">Guest mode keeps your watch history, playlists, Watch later and follows only on this phone. Nothing is sent to a YouTube account.</string>
+    <string name="mobile_settings_telemetry">Block analytics and playback pings</string>
+    <string name="mobile_settings_telemetry_summary">Stops MeTube from sending playback and watch-time pings to YouTube servers</string>
+    <string name="mobile_settings_report_watch_history">Report watch history</string>
+    <string name="mobile_settings_report_watch_history_summary">When pings are allowed and you are signed in, tell YouTube what you watch so your account history updates</string>
+    <string name="mobile_settings_sanitize_links">Clean tracking from links</string>
+    <string name="mobile_settings_sanitize_links_summary">Removes si, feature, utm and similar tracking parameters from shared and opened links</string>
+    <string name="mobile_settings_auto_remove_watched">Auto-remove watched from Watch later</string>
+    <string name="mobile_settings_auto_remove_watched_summary">Takes a video off Watch later once you finish it (also works in Guest mode)</string>
+    <string name="mobile_settings_clear_watch_history_guest_summary">Deletes the videos you watched in Guest mode on this phone</string>
+    <string name="mobile_settings_clear_watch_history_guest_body">Every video in your local guest watch history is removed. This can\'t be undone.</string>
+    <string name="mobile_settings_channel_header">Channel page header</string>
+    <string name="mobile_settings_channel_header_summary">Show banner, avatar, subscriber count, Follow/Subscribe pill and notification bell on channel pages</string>
+    <string name="mobile_settings_captions_reorg">Reorganize subtitle menu</string>
+    <string name="mobile_settings_captions_reorg_summary">Group manual, automatic and translated captions separately, with your recent languages first</string>
+    <string name="mobile_settings_launcher_camouflage">Show YouTube name and icon</string>
+    <string name="mobile_settings_launcher_camouflage_summary">Cosmetic only: changes the launcher label and icon of MeTube to YouTube</string>
+    <string name="mobile_settings_launcher_camouflage_note">This only changes how the app looks on the home screen and app drawer. MeTube stays the same app with the same package; nothing else changes.</string>
 
     <!-- About -->
     <string name="mobile_settings_version">Version</string>
