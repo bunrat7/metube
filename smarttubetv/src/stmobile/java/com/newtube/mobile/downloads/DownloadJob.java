@@ -8,6 +8,7 @@ import androidx.annotation.Nullable;
 
 import com.liskovsoft.mediaserviceinterfaces.data.MediaFormat;
 import com.liskovsoft.mediaserviceinterfaces.data.MediaItemFormatInfo;
+import com.liskovsoft.mediaserviceinterfaces.data.MediaSubtitle;
 import com.liskovsoft.smartyoutubetv2.common.misc.NetPath;
 import com.liskovsoft.youtubeapi.service.YouTubeMediaItemService;
 import com.liskovsoft.youtubeapi.service.YouTubeServiceManager;
@@ -67,6 +68,8 @@ final class DownloadJob {
             mItem.error = null;
             retirePreviousCopies();
             deleteParts(videoPart, audioPart);
+            fetchSubtitles();
+            fetchExtras();
         } catch (StreamFetcher.CancelledException e) {
             deleteParts(videoPart, audioPart);
             mRegistry.remove(mItem);
@@ -227,6 +230,7 @@ final class DownloadJob {
 
         mItem.videoUrl = video != null ? video.getUrl() : null;
         mItem.audioUrl = audio != null ? audio.getUrl() : null;
+        resolveSubtitleUrls(info);
         long videoLength = DownloadOptions.lengthOf(video);
         long audioLength = DownloadOptions.lengthOf(audio);
         String resolvedTrack = DownloadOptions.audioTrackKey(audio);
@@ -256,6 +260,65 @@ final class DownloadJob {
         }
         mItem.videoLength = videoLength;
         mItem.audioLength = audioLength;
+    }
+
+    /**
+     * Fresh timedtext links for the tracks chosen at download time. The format answer is the only
+     * thing that can mint them again after the enqueue URLs expired.
+     */
+    private void resolveSubtitleUrls(MediaItemFormatInfo info) {
+        if (mItem.subtitles.isEmpty() || info.getSubtitles() == null) {
+            return;
+        }
+        for (DownloadSubtitle subtitle : mItem.subtitles) {
+            if (subtitle.path != null) {
+                continue;
+            }
+            // Overwrite even a URL carried from the enqueue: this answer is newer, and the old
+            // timedtext address may have expired like the media links it came with.
+            for (MediaSubtitle available : info.getSubtitles()) {
+                if (subtitle.matches(available)) {
+                    subtitle.url = available.getBaseUrl();
+                    break;
+                }
+            }
+        }
+    }
+
+    /** WebVTT sidecars for every chosen track (issue #55). A failure keeps the download. */
+    private void fetchSubtitles() {
+        if (mItem.subtitles.isEmpty()) {
+            return;
+        }
+        boolean fetched = false;
+        for (int i = 0; i < mItem.subtitles.size(); i++) {
+            DownloadSubtitle subtitle = mItem.subtitles.get(i);
+            if (subtitle.path != null && new File(subtitle.path).exists()) {
+                continue;
+            }
+            if (subtitle.url == null) {
+                continue;
+            }
+            File target = new File(DownloadRegistry.dir(mContext),
+                    mItem.id + ".sub" + i + ".vtt");
+            if (mFetcher.fetchSmall(subtitle.url, target) != null) {
+                subtitle.path = target.getAbsolutePath();
+                fetched = true;
+            }
+        }
+        if (fetched) {
+            mRegistry.notifyChanged();
+        }
+    }
+
+    /** The offline details sidecar (issue #199). Off by default; never fails the download. */
+    private void fetchExtras() {
+        if (!DownloadExtrasFetcher.needed(mContext)) {
+            return;
+        }
+        if (DownloadExtrasFetcher.fetch(mContext, mItem) != null) {
+            mRegistry.notifyChanged();
+        }
     }
 
     private static long lengthOfPart(File part) {
@@ -333,6 +396,7 @@ final class DownloadJob {
                     //noinspection ResultOfMethodCallIgnored
                     new File(other.thumbPath).delete();
                 }
+                DownloadSidecars.delete(mContext, other);
                 mRegistry.remove(other);
             }
         }

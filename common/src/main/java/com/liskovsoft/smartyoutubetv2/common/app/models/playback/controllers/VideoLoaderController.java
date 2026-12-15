@@ -505,7 +505,8 @@ public class VideoLoaderController extends BasePlayerController {
         if (video.isLocal()) {
             mPreMediaRetry.clear();
             getPlayer().showProgressBar(false);
-            getPlayer().openUrlList(java.util.Collections.singletonList(video.localUri));
+            getPlayer().openUrlList(java.util.Collections.singletonList(video.localUri),
+                    video.localSubtitles);
             return;
         }
 
@@ -523,7 +524,9 @@ public class VideoLoaderController extends BasePlayerController {
                                String localCopy = VideoDownloads.localUriFor(video.videoId);
                                if (localCopy != null && getPlayer() != null) {
                                    video.localUri = localCopy;
-                                   getPlayer().openUrlList(java.util.Collections.singletonList(localCopy));
+                                   video.localSubtitles = VideoDownloads.localSubtitlesFor(video.videoId);
+                                   getPlayer().openUrlList(java.util.Collections.singletonList(localCopy),
+                                           video.localSubtitles);
                                    return;
                                }
                                mErrorFixerController.runFormatErrorAction(error);

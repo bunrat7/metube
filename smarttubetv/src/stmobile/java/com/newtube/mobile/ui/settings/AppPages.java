@@ -30,6 +30,7 @@ import com.liskovsoft.smartyoutubetv2.common.utils.ClickbaitRemover;
 import com.liskovsoft.smartyoutubetv2.tv.R;
 import com.liskovsoft.youtubeapi.service.internal.MediaServiceData;
 import com.newtube.mobile.CardMenuMigration;
+import com.newtube.mobile.prefs.MeTubePrefs;
 import com.newtube.mobile.ui.common.MobileSnackbar;
 import com.newtube.mobile.ui.common.ThemeMode;
 
@@ -502,6 +503,35 @@ final class AppPages {
                         })));
 
         return new SettingsPages.Page(context.getString(R.string.mobile_settings_privacy), rows);
+    }
+
+    // ---------------------------------------------------------------------------------------------
+    // Downloads (issues #55, #199)
+    // ---------------------------------------------------------------------------------------------
+
+    static SettingsPages.Page downloads(Context context) {
+        List<SettingsRow> rows = new ArrayList<>();
+        MeTubePrefs prefs = MeTubePrefs.instance(context);
+
+        rows.add(SettingsRow.note(context.getString(R.string.mobile_settings_download_extras_note)));
+        rows.add(SettingsRow.toggle(context.getString(R.string.mobile_settings_download_likes),
+                context.getString(R.string.mobile_settings_download_likes_summary),
+                prefs::isDownloadLikesEnabled, prefs::setDownloadLikesEnabled));
+        rows.add(SettingsRow.toggle(context.getString(R.string.mobile_settings_download_channel_icon),
+                context.getString(R.string.mobile_settings_download_channel_icon_summary),
+                prefs::isDownloadChannelIconEnabled, prefs::setDownloadChannelIconEnabled));
+        rows.add(SettingsRow.toggle(context.getString(R.string.mobile_settings_download_comments),
+                context.getString(R.string.mobile_settings_download_comments_summary),
+                prefs::isDownloadCommentsEnabled, prefs::setDownloadCommentsEnabled));
+        rows.add(SettingsRow.<Integer>choice(context.getString(R.string.mobile_settings_download_comments_count))
+                .option("10", 10)
+                .option("20", 20)
+                .option("50", 50)
+                .option("100", 100)
+                .bind(prefs::getDownloadCommentsCount, prefs::setDownloadCommentsCount)
+                .enabledWhen(prefs::isDownloadCommentsEnabled));
+
+        return new SettingsPages.Page(context.getString(R.string.mobile_settings_downloads), rows);
     }
 
     /** A confirmation whose button repeats the verb ("Clear"), red because it deletes something. */

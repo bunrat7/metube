@@ -3,6 +3,8 @@ package com.newtube.mobile.downloads;
 import android.content.Context;
 import android.content.Intent;
 import android.net.Uri;
+import android.os.Handler;
+import android.os.Looper;
 
 import androidx.annotation.Nullable;
 
@@ -11,6 +13,7 @@ import com.liskovsoft.smartyoutubetv2.common.app.models.playback.ui.UiOptionItem
 import com.liskovsoft.smartyoutubetv2.common.app.presenters.AppDialogPresenter;
 import com.liskovsoft.smartyoutubetv2.common.app.presenters.PlaybackPresenter;
 import com.liskovsoft.smartyoutubetv2.tv.R;
+import com.newtube.mobile.ui.common.MobileSnackbar;
 
 import java.io.File;
 
@@ -41,6 +44,16 @@ public final class DownloadMenu {
                         dialog.closeDialog();
                         share(context, item);
                     }));
+            // NEWTUBE(download-extras): ask YouTube for the counts/icon/comments again while online
+            // (issue #199). The watch page does this automatically when the video opens.
+            if (DownloadExtrasFetcher.needed(context)) {
+                dialog.appendSingleButton(UiOptionItem.from(
+                        context.getString(R.string.mobile_download_refresh_details),
+                        optionItem -> {
+                            dialog.closeDialog();
+                            refreshDetails(context, item);
+                        }));
+            }
         }
         if (item.isFailed()) {
             dialog.appendSingleButton(UiOptionItem.from(context.getString(R.string.mobile_download_retry),
@@ -95,13 +108,21 @@ public final class DownloadMenu {
         context.startActivity(chooser);
     }
 
+    /** Refreshes the offline details sidecar and says how it went (issue #199). */
+    private static void refreshDetails(Context context, DownloadItem item) {
+        MobileSnackbar.show(context, R.string.mobile_download_refreshing_details);
+        DownloadExtrasFetcher.fetchAsync(context, item, extras -> new Handler(Looper.getMainLooper()).post(() -> {
+            DownloadRegistry.instance(context).notifyChanged();
+            MobileSnackbar.show(context, extras != null
+                    ? R.string.mobile_download_details_refreshed
+                    : R.string.mobile_download_details_refresh_failed);
+        }));
+    }
+
     public static void delete(Context context, DownloadItem item) {
         DownloadStorage storage = new DownloadStorage(context);
         storage.delete(item.outputUri);
-        if (item.thumbPath != null) {
-            //noinspection ResultOfMethodCallIgnored
-            new File(item.thumbPath).delete();
-        }
+        DownloadSidecars.delete(context, item);
         File parts = DownloadRegistry.partsDir(context);
         //noinspection ResultOfMethodCallIgnored
         new File(parts, item.id + ".video").delete();

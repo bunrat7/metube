@@ -9,6 +9,7 @@ import android.content.BroadcastReceiver;
 import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
+import android.net.Uri;
 import android.content.IntentFilter;
 import android.content.ServiceConnection;
 import android.content.pm.ActivityInfo;
@@ -86,6 +87,7 @@ import com.liskovsoft.mediaserviceinterfaces.data.MediaItemFormatInfo;
 import com.liskovsoft.sharedutils.helpers.Helpers;
 import com.liskovsoft.mediaserviceinterfaces.data.ChatItem;
 import com.liskovsoft.mediaserviceinterfaces.data.PlaylistInfo;
+import com.liskovsoft.smartyoutubetv2.common.app.models.data.LocalSubtitle;
 import com.liskovsoft.smartyoutubetv2.common.app.models.data.Video;
 import com.liskovsoft.smartyoutubetv2.common.app.models.data.VideoGroup;
 import com.liskovsoft.smartyoutubetv2.common.app.models.playback.QueuePlaybackMode;
@@ -124,10 +126,12 @@ import com.liskovsoft.smartyoutubetv2.common.utils.ClickbaitRemover;
 import com.liskovsoft.smartyoutubetv2.common.utils.Utils;
 import com.liskovsoft.smartyoutubetv2.tv.R;
 import com.liskovsoft.smartyoutubetv2.common.misc.VideoDownloads;
+import com.newtube.mobile.downloads.DownloadExtras;
 import com.newtube.mobile.downloads.DownloadItem;
 import com.newtube.mobile.downloads.DownloadMenu;
 import com.newtube.mobile.downloads.DownloadOption;
 import com.newtube.mobile.downloads.DownloadRegistry;
+import com.newtube.mobile.downloads.DownloadsBridge;
 import com.newtube.mobile.SessionWarmup;
 import com.newtube.mobile.ui.common.FrameGate;
 import com.newtube.mobile.ui.common.Haptics;
@@ -7909,6 +7913,98 @@ public class MobilePlaybackActivity extends MobileActivity
         if (!TextUtils.isEmpty(item.description)) {
             mWatchDescription.setText(item.description);
         }
+
+        // NEWTUBE(download-extras): a downloaded file carries the details captured when it was
+        // saved (issue #199) - there is no /next answer to wait for. Online, the sidecar is
+        // refreshed when the video opens.
+        if (item.isLocal()) {
+            bindOfflineExtras(item, isNewVideo);
+        }
+    }
+
+    /**
+     * The watch page of a local file: counts, channel icon, description and the first comments
+     * come from the download's sidecar. When online and any extra is enabled, the sidecar is
+     * refreshed once per open (and again on demand from the download menu).
+     */
+    private void bindOfflineExtras(Video item, boolean isNewVideo) {
+        DownloadsBridge bridge = DownloadsBridge.instance(this);
+        DownloadItem download = bridge.itemFor(item);
+        DownloadExtras extras = bridge.extrasFor(download);
+        bindOfflineExtrasView(extras, download);
+        if (isNewVideo && download != null && DownloadsBridge.isOnline(this)) {
+            final String videoId = item.videoId;
+            bridge.refreshExtras(download, () -> {
+                if (Helpers.equals(videoId, mWatchVideoId)) {
+                    bindOfflineExtrasView(bridge.extrasFor(download), download);
+                }
+            });
+        }
+    }
+
+    private void bindOfflineExtrasView(@Nullable DownloadExtras extras, @Nullable DownloadItem item) {
+        if (mWatchLikeCount == null) {
+            return;
+        }
+        if (extras == null) {
+            // Nothing stored: no invented "-" counts on a file that cannot be asked about.
+            if (mWatchCommentsEntry != null) {
+                mWatchCommentsEntry.setVisibility(View.GONE);
+            }
+            mWatchDislikeCount.setVisibility(View.GONE);
+            mWatchSubs.setVisibility(View.GONE);
+            mWatchLikeCount.setVisibility(View.GONE);
+            return;
+        }
+
+        if (!TextUtils.isEmpty(extras.likeCount)) {
+            mWatchLikeCount.setVisibility(View.VISIBLE);
+            setWatchTextFaded(mWatchLikeCount, extras.likeCount);
+        } else {
+            mWatchLikeCount.setVisibility(View.GONE);
+        }
+        if (!TextUtils.isEmpty(extras.dislikeCount)) {
+            mWatchDislikeCount.setVisibility(View.VISIBLE);
+            setWatchTextFaded(mWatchDislikeCount, extras.dislikeCount);
+        } else {
+            mWatchDislikeCount.setVisibility(View.GONE);
+        }
+        if (!TextUtils.isEmpty(extras.subscriberCount)) {
+            mWatchSubs.setVisibility(View.VISIBLE);
+            setWatchTextFaded(mWatchSubs, extras.subscriberCount);
+        } else {
+            mWatchSubs.setVisibility(View.GONE);
+        }
+
+        String views = extras.viewCount;
+        String date = extras.publishedRelativeDate;
+        if (!TextUtils.isEmpty(views) && !TextUtils.isEmpty(date)) {
+            setWatchTextFaded(mWatchMeta, views + com.newtube.mobile.ui.common.MetaSeparator.DOT + date);
+        } else if (!TextUtils.isEmpty(views)) {
+            setWatchTextFaded(mWatchMeta, views);
+        } else if (!TextUtils.isEmpty(date)) {
+            setWatchTextFaded(mWatchMeta, date);
+        }
+        if (!TextUtils.isEmpty(extras.description)) {
+            mWatchDescription.setText(extras.description);
+        }
+        if (extras.channelIconPath != null && new java.io.File(extras.channelIconPath).exists()) {
+            setChannelIcon(Uri.fromFile(new java.io.File(extras.channelIconPath)).toString());
+        }
+
+        // The stored comments are a finished page: the panel shows them with no network and no
+        // composer. Without any, the entry is hidden rather than offering an empty panel.
+        boolean hasComments = !extras.comments.isEmpty();
+        mCommentsKey = hasComments ? "local" : null;
+        if (mWatchCommentsEntry != null) {
+            mWatchCommentsEntry.setVisibility(hasComments ? View.VISIBLE : View.GONE);
+        }
+        if (mWatchCommentsCount != null) {
+            mWatchCommentsCount.setText(TextUtils.isEmpty(extras.commentsCount) ? null : extras.commentsCount);
+        }
+        if (mCommentsPanel != null) {
+            mCommentsPanel.setLocalComments(extras.commentsCount, hasComments ? extras.commentItems() : null);
+        }
     }
 
     private void resetWatchHeader() {
@@ -8783,6 +8879,11 @@ public class MobilePlaybackActivity extends MobileActivity
     @Override
     public void openUrlList(List<String> urlList) {
         mExoPlayerController.openUrlList(urlList);
+    }
+
+    @Override
+    public void openUrlList(List<String> urlList, List<LocalSubtitle> localSubtitles) {
+        mExoPlayerController.openUrlList(urlList, localSubtitles);
     }
 
     @Override

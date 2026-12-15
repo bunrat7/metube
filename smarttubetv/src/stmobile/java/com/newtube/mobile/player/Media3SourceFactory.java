@@ -10,6 +10,7 @@ import android.net.Uri;
 import androidx.annotation.Nullable;
 import androidx.media3.common.C;
 import androidx.media3.common.MediaItem;
+import androidx.media3.common.Format;
 import androidx.media3.common.MimeTypes;
 import androidx.media3.datasource.DataSchemeDataSource;
 import androidx.media3.datasource.DataSource;
@@ -41,6 +42,7 @@ import com.liskovsoft.mediaserviceinterfaces.data.MediaItemFormatInfo;
 import com.liskovsoft.sharedutils.cronet.CronetManager;
 import com.liskovsoft.sharedutils.mylogger.Log;
 import com.liskovsoft.sharedutils.okhttp.OkHttpManager;
+import com.liskovsoft.smartyoutubetv2.common.app.models.data.LocalSubtitle;
 import com.liskovsoft.smartyoutubetv2.common.misc.MediaStartupTimeoutException;
 import com.liskovsoft.smartyoutubetv2.common.misc.NetPath;
 import com.liskovsoft.smartyoutubetv2.tv.BuildConfig;
@@ -53,6 +55,7 @@ import java.io.InputStream;
 import java.net.NoRouteToHostException;
 import java.net.SocketTimeoutException;
 import java.net.UnknownHostException;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.Executor;
 import java.util.concurrent.Executors;
@@ -1188,7 +1191,54 @@ public class Media3SourceFactory {
     /** Legacy LQ fallback: progressive playback of the first (best) muxed URL. */
     @Nullable
     MediaSource fromUrlList(List<String> urlList) {
-        return fromUrlList(urlList, null);
+        return fromUrlList(urlList, (ReadinessGate) null);
+    }
+
+    /** NEWTUBE(subtitles): a downloaded file plus its WebVTT sidecars (issue #55). */
+    @Nullable
+    MediaSource fromUrlList(List<String> urlList, @Nullable List<LocalSubtitle> localSubtitles) {
+        if (urlList == null || urlList.isEmpty()) {
+            return null;
+        }
+
+        Uri uri = Uri.parse(urlList.get(0));
+        if (isLocalUri(uri)) {
+            // NEWTUBE(downloads): a downloaded file. The HTTP/cache tiers cannot open content://
+            // or file:// - DefaultDataSource routes those to the content and file readers.
+            MediaSource video = new ProgressiveMediaSource.Factory(new DefaultDataSource.Factory(mContext))
+                    .createMediaSource(MediaItem.fromUri(uri));
+            return withLocalSubtitles(video, localSubtitles);
+        }
+
+        return fromUrlList(urlList, (ReadinessGate) null);
+    }
+
+    /**
+     * Merges the stored subtitle tracks into a downloaded file's source. Each is a plain WebVTT
+     * sidecar read through the same DefaultDataSource that opened the video (file/content), so
+     * nothing here touches the network.
+     */
+    private MediaSource withLocalSubtitles(MediaSource video, @Nullable List<LocalSubtitle> localSubtitles) {
+        if (localSubtitles == null || localSubtitles.isEmpty()) {
+            return video;
+        }
+        List<MediaSource> sources = new ArrayList<>();
+        sources.add(video);
+        for (LocalSubtitle subtitle : localSubtitles) {
+            if (subtitle == null || subtitle.filePath == null
+                    || !new java.io.File(subtitle.filePath).exists()) {
+                continue;
+            }
+            Format format = new Format.Builder()
+                    .setLanguage(subtitle.languageCode)
+                    .setLabel(subtitle.label)
+                    .setSampleMimeType(MimeTypes.TEXT_VTT)
+                    .build();
+            sources.add(androidx.media3.exoplayer.source.SabrSubtitleSourceFactory.create(
+                    new DefaultDataSource.Factory(mContext), format,
+                    Uri.fromFile(new java.io.File(subtitle.filePath))));
+        }
+        return sources.size() == 1 ? video : new MergingMediaSource(sources.toArray(new MediaSource[0]));
     }
 
     /** The same, NEWTUBE(readiness) behind the answer's gate when it announced a pre-roll hold. */

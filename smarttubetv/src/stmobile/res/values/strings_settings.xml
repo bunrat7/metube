@@ -292,6 +292,19 @@
     <string name="mobile_settings_legacy_feeds">Older feeds</string>
     <string name="mobile_settings_legacy_feeds_summary">Loads Subscriptions, channels and playlists the way YouTube\'s TV app does. Try it if they come back empty</string>
 
+    <!-- Downloads (issues #55, #199) -->
+    <string name="mobile_settings_downloads">Downloads</string>
+    <string name="mobile_settings_downloads_summary">Offline details and subtitles</string>
+    <string name="mobile_settings_download_extras_note">Saved with new downloads only. Everything here is off until you turn it on; a download never contacts YouTube for them otherwise.</string>
+    <string name="mobile_settings_download_likes">Save likes and dislikes</string>
+    <string name="mobile_settings_download_likes_summary">Shows the counts on the video\'s offline page</string>
+    <string name="mobile_settings_download_channel_icon">Save the channel icon</string>
+    <string name="mobile_settings_download_channel_icon_summary">Shows the creator\'s picture on the offline page</string>
+    <string name="mobile_settings_download_comments">Save comments</string>
+    <string name="mobile_settings_download_comments_summary">Stores the first comments for reading offline</string>
+    <string name="mobile_settings_download_comments_count">Comments to save</string>
+    <string name="mobile_settings_download_comments_count_value">%1$d comments</string>
+
     <!-- About -->
     <string name="mobile_settings_version">Version</string>
     <string name="mobile_settings_update_notify_summary">Tells you when a new version is out</string>

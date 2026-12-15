@@ -1,6 +1,7 @@
 package com.liskovsoft.smartyoutubetv2.common.app.models.playback.manager;
 
 import com.liskovsoft.mediaserviceinterfaces.data.MediaItemFormatInfo;
+import com.liskovsoft.smartyoutubetv2.common.app.models.data.LocalSubtitle;
 import com.liskovsoft.smartyoutubetv2.common.exoplayer.selector.FormatItem;
 
 import java.io.InputStream;
@@ -28,6 +29,13 @@ public interface PlayerEngine extends PlayerConstants {
     void openDashUrl(String dashManifestUrl);
     void openHlsUrl(String hlsPlaylistUrl);
     void openUrlList(List<String> urlList);
+    /**
+     * NEWTUBE(subtitles): a downloaded file plus the WebVTT sidecars stored with it (issue #55).
+     * Engines without sidecar support open the file alone.
+     */
+    default void openUrlList(List<String> urlList, List<LocalSubtitle> localSubtitles) {
+        openUrlList(urlList);
+    }
     /**
      * NEWTUBE(delivery): a VOD answer with no usable adaptive formats, over its HLS manifest
      * ({@link MediaItemFormatInfo#isHlsVodSelected()}). Engines that do not know it open the URL.

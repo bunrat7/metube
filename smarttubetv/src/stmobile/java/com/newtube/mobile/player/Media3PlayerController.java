@@ -20,6 +20,7 @@ import androidx.media3.datasource.HttpDataSource;
 import com.liskovsoft.mediaserviceinterfaces.data.MediaItemFormatInfo;
 import com.liskovsoft.sharedutils.mylogger.Log;
 import com.liskovsoft.smartyoutubetv2.common.app.models.data.AudioLoudness;
+import com.liskovsoft.smartyoutubetv2.common.app.models.data.LocalSubtitle;
 import com.liskovsoft.smartyoutubetv2.common.app.models.data.Video;
 import com.liskovsoft.smartyoutubetv2.common.app.models.playback.listener.PlayerEventListener;
 import com.liskovsoft.smartyoutubetv2.common.exoplayer.selector.FormatItem;
@@ -464,6 +465,12 @@ public class Media3PlayerController implements Player.Listener {
     public void openUrlList(List<String> urlList) {
         mReadinessAnswer = null;
         openMediaSource(mMediaSourceFactory.fromUrlList(urlList), "progressive");
+    }
+
+    /** NEWTUBE(subtitles): local file plus stored WebVTT sidecars (issue #55). */
+    public void openUrlList(List<String> urlList, List<LocalSubtitle> localSubtitles) {
+        mReadinessAnswer = null;
+        openMediaSource(mMediaSourceFactory.fromUrlList(urlList, localSubtitles), "progressive");
     }
 
     /**
