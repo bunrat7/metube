@@ -119,6 +119,12 @@ public final class Video {
      * audio track and the 720p file - stay two cards.
      */
     public String downloadId;
+    /**
+     * NEWTUBE(subtitles): WebVTT sidecars stored with a downloaded video (issue #55). Merged into
+     * the local playback source; null for every online video (its tracks come from the format
+     * answer instead).
+     */
+    public java.util.List<LocalSubtitle> localSubtitles;
     private int startSegmentNum;
     private long liveDurationMs = -1;
     private long durationMs = -1;

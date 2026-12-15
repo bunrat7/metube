@@ -8,8 +8,10 @@ import android.os.Looper;
 import androidx.annotation.Nullable;
 
 import com.liskovsoft.mediaserviceinterfaces.data.MediaItemFormatInfo;
+import com.liskovsoft.mediaserviceinterfaces.data.MediaSubtitle;
 import com.liskovsoft.sharedutils.rx.RxHelper;
 import com.liskovsoft.smartyoutubetv2.common.app.models.data.Video;
+import com.liskovsoft.smartyoutubetv2.common.app.models.playback.ui.OptionItem;
 import com.liskovsoft.smartyoutubetv2.common.app.models.playback.ui.UiOptionItem;
 import com.liskovsoft.smartyoutubetv2.common.app.presenters.AppDialogPresenter;
 import com.liskovsoft.youtubeapi.service.YouTubeMediaItemService;
@@ -18,6 +20,7 @@ import com.newtube.mobile.ui.browse.MobileBrowseActivity;
 import com.newtube.mobile.ui.common.MetaSeparator;
 import com.newtube.mobile.ui.common.MobileSnackbar;
 
+import java.util.ArrayList;
 import java.util.List;
 
 import io.reactivex.rxjava3.android.schedulers.AndroidSchedulers;
@@ -90,6 +93,29 @@ public final class DownloadPicker {
         AppDialogPresenter dialog = AppDialogPresenter.instance(context);
         DownloadRegistry registry = DownloadRegistry.instance(context);
 
+        // NEWTUBE(subtitles): the caption tracks the answer offers - manual and auto-generated - as
+        // an optional multi-select block above the quality rungs (issue #55). Auto-translated
+        // tracks carry a tlang query (YouTube answers with one per language, ~200 rows), so they
+        // are skipped here: they would bury the quality rungs and are reachable from the player.
+        // Nothing is checked by default.
+        List<OptionItem> subtitleOptions = new ArrayList<>();
+        if (info.getSubtitles() != null && !info.getSubtitles().isEmpty()) {
+            for (MediaSubtitle subtitle : info.getSubtitles()) {
+                if (subtitle == null || subtitle.getBaseUrl() == null
+                        || subtitle.getBaseUrl().contains("tlang=")) {
+                    continue;
+                }
+                String name = subtitle.getName() != null && !subtitle.getName().isEmpty()
+                        ? subtitle.getName() : subtitle.getLanguageCode();
+                subtitleOptions.add(UiOptionItem.from(name, subtitle.getLanguageCode(),
+                        optionItem -> { }, false, subtitle));
+            }
+            if (!subtitleOptions.isEmpty()) {
+                dialog.appendCheckedCategory(
+                        context.getString(R.string.mobile_download_subtitles), subtitleOptions);
+            }
+        }
+
         for (DownloadOption option : options) {
             String label = option.isAudioOnly()
                     ? context.getString(R.string.mobile_download_audio_only)
@@ -115,7 +141,7 @@ public final class DownloadPicker {
                     return;
                 }
                 DownloadItem item = DownloadItem.create(video.videoId, title != null ? title : video.videoId,
-                        author, thumb, option);
+                        author, thumb, option, selectedSubtitles(subtitleOptions));
                 MobileDownloadService.enqueue(context, item);
                 // NEWTUBE(snackbar): confirm with the size, and a way to the Downloads tab.
                 String started = size.isEmpty()
@@ -128,6 +154,16 @@ public final class DownloadPicker {
         }
 
         dialog.showDialog(context.getString(R.string.dialog_download));
+    }
+
+    private static List<DownloadSubtitle> selectedSubtitles(List<OptionItem> options) {
+        List<DownloadSubtitle> result = new ArrayList<>();
+        for (OptionItem option : options) {
+            if (option.isSelected() && option.getData() instanceof MediaSubtitle) {
+                result.add(DownloadSubtitle.from((MediaSubtitle) option.getData()));
+            }
+        }
+        return result;
     }
 
     /**

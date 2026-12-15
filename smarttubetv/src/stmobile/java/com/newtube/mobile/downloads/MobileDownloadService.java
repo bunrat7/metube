@@ -193,7 +193,13 @@ public final class MobileDownloadService extends Service {
         if (!mForeground) {
             return;
         }
-        mNotifications.notify(NOTIFICATION_ID, buildProgressNotification(item));
+        try {
+            mNotifications.notify(NOTIFICATION_ID, buildProgressNotification(item));
+        } catch (RuntimeException e) {
+            // The notification is a progress report, not the download itself: a system that is
+            // restarting (DeadSystemException) must not fail the job or abort the process.
+            Log.w(TAG, "progress notification failed: " + e);
+        }
     }
 
     private Notification buildProgressNotification(@Nullable DownloadItem item) {

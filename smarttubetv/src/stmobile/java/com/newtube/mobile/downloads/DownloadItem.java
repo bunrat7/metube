@@ -2,9 +2,12 @@ package com.newtube.mobile.downloads;
 
 import androidx.annotation.Nullable;
 
+import org.json.JSONArray;
 import org.json.JSONException;
 import org.json.JSONObject;
 
+import java.util.ArrayList;
+import java.util.List;
 import java.util.UUID;
 
 /**
@@ -49,6 +52,10 @@ public final class DownloadItem {
     public volatile long durationMs;
     /** Short, user-facing failure reason (already localized) or null. */
     @Nullable public volatile String error;
+    /** The offline details sidecar (issue #199), or null when no extra was enabled. */
+    @Nullable public volatile String extrasPath;
+    /** Subtitle tracks chosen at download time (issue #55), with their local WebVTT sidecars. */
+    public final List<DownloadSubtitle> subtitles;
 
     // Transient: the URLs of the enqueue moment, reused while they are fresh.
     @Nullable public transient volatile String videoUrl;
@@ -59,7 +66,8 @@ public final class DownloadItem {
 
     public DownloadItem(String id, String videoId, String title, @Nullable String author,
                         @Nullable String thumbUrl, int kind, @Nullable String qualityLabel,
-                        @Nullable String videoItag, @Nullable String audioItag, long createdAt) {
+                        @Nullable String videoItag, @Nullable String audioItag, long createdAt,
+                        @Nullable List<DownloadSubtitle> subtitles) {
         this.id = id;
         this.videoId = videoId;
         this.title = title;
@@ -70,15 +78,22 @@ public final class DownloadItem {
         this.videoItag = videoItag;
         this.audioItag = audioItag;
         this.createdAt = createdAt;
+        this.subtitles = subtitles != null ? new ArrayList<>(subtitles) : new ArrayList<>();
     }
 
     public static DownloadItem create(String videoId, String title, @Nullable String author,
                                       @Nullable String thumbUrl, DownloadOption option) {
+        return create(videoId, title, author, thumbUrl, option, null);
+    }
+
+    public static DownloadItem create(String videoId, String title, @Nullable String author,
+                                      @Nullable String thumbUrl, DownloadOption option,
+                                      @Nullable List<DownloadSubtitle> subtitles) {
         DownloadItem item = new DownloadItem(UUID.randomUUID().toString(), videoId, title, author, thumbUrl,
                 option.kind, option.qualityLabel,
                 option.video != null ? option.video.getITag() : null,
                 option.audio != null ? option.audio.getITag() : null,
-                System.currentTimeMillis());
+                System.currentTimeMillis(), subtitles);
         item.videoUrl = option.video != null ? option.video.getUrl() : null;
         item.audioUrl = option.audio != null ? option.audio.getUrl() : null;
         item.audioTrack = DownloadOptions.audioTrackKey(option.audio);
@@ -134,6 +149,12 @@ public final class DownloadItem {
         json.putOpt("thumbPath", thumbPath);
         json.put("durationMs", durationMs);
         json.putOpt("error", error);
+        json.putOpt("extrasPath", extrasPath);
+        JSONArray subtitleArray = new JSONArray();
+        for (DownloadSubtitle subtitle : subtitles) {
+            subtitleArray.put(subtitle.toJson());
+        }
+        json.put("subtitles", subtitleArray);
         return json;
     }
 
@@ -142,7 +163,7 @@ public final class DownloadItem {
                 json.getString("id"), json.getString("videoId"), json.optString("title", ""),
                 optString(json, "author"), optString(json, "thumbUrl"), json.optInt("kind", DownloadOption.KIND_VIDEO),
                 optString(json, "qualityLabel"), optString(json, "videoItag"), optString(json, "audioItag"),
-                json.optLong("createdAt", 0));
+                json.optLong("createdAt", 0), null);
         item.audioTrack = optString(json, "audioTrack");
         item.state = json.optInt("state", STATE_FAILED);
         item.bytesDone = json.optLong("bytesDone", 0);
@@ -152,6 +173,16 @@ public final class DownloadItem {
         item.thumbPath = optString(json, "thumbPath");
         item.durationMs = json.optLong("durationMs", 0);
         item.error = optString(json, "error");
+        item.extrasPath = optString(json, "extrasPath");
+        JSONArray subtitleArray = json.optJSONArray("subtitles");
+        if (subtitleArray != null) {
+            for (int i = 0; i < subtitleArray.length(); i++) {
+                JSONObject subtitle = subtitleArray.optJSONObject(i);
+                if (subtitle != null) {
+                    item.subtitles.add(DownloadSubtitle.fromJson(subtitle));
+                }
+            }
+        }
         return item;
     }
 

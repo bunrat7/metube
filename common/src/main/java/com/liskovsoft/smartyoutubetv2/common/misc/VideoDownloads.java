@@ -4,6 +4,7 @@ import android.content.Context;
 
 import androidx.annotation.Nullable;
 
+import com.liskovsoft.smartyoutubetv2.common.app.models.data.LocalSubtitle;
 import com.liskovsoft.smartyoutubetv2.common.app.models.data.Video;
 
 import java.util.Collections;
@@ -33,6 +34,12 @@ public final class VideoDownloads {
         /** A finished, playable local copy of this video (content:// or file://), or null. */
         @Nullable
         String localUriFor(String videoId);
+
+        /** Subtitle sidecars stored with that local copy (issue #55), or null. */
+        @Nullable
+        default List<LocalSubtitle> localSubtitlesFor(String videoId) {
+            return null;
+        }
     }
 
     @Nullable
@@ -64,6 +71,12 @@ public final class VideoDownloads {
     public static String localUriFor(@Nullable String videoId) {
         Handler handler = sHandler;
         return handler != null && videoId != null ? handler.localUriFor(videoId) : null;
+    }
+
+    @Nullable
+    public static List<LocalSubtitle> localSubtitlesFor(@Nullable String videoId) {
+        Handler handler = sHandler;
+        return handler != null && videoId != null ? handler.localSubtitlesFor(videoId) : null;
     }
 
     public static void request(Context context, @Nullable Video video) {

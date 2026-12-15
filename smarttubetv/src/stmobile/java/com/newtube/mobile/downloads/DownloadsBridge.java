@@ -1,10 +1,16 @@
 package com.newtube.mobile.downloads;
 
 import android.content.Context;
+import android.net.ConnectivityManager;
+import android.net.Network;
+import android.net.NetworkCapabilities;
 import android.net.Uri;
+import android.os.Handler;
+import android.os.Looper;
 
 import androidx.annotation.Nullable;
 
+import com.liskovsoft.smartyoutubetv2.common.app.models.data.LocalSubtitle;
 import com.liskovsoft.smartyoutubetv2.common.app.models.data.Video;
 import com.liskovsoft.smartyoutubetv2.common.misc.VideoDownloads;
 import com.liskovsoft.smartyoutubetv2.tv.R;
@@ -80,13 +86,86 @@ public final class DownloadsBridge implements VideoDownloads.Handler {
         return new DownloadStorage(mContext).exists(item.outputUri) ? item.outputUri : null;
     }
 
+    @Override
+    @Nullable
+    public List<LocalSubtitle> localSubtitlesFor(String videoId) {
+        return localSubtitles(DownloadRegistry.instance(mContext)
+                .findDone(videoId, DownloadOption.KIND_VIDEO));
+    }
+
+    private static List<LocalSubtitle> localSubtitles(@Nullable DownloadItem item) {
+        if (item == null || item.subtitles.isEmpty()) {
+            return null;
+        }
+        List<LocalSubtitle> result = new ArrayList<>();
+        for (DownloadSubtitle subtitle : item.subtitles) {
+            if (subtitle.path != null && new File(subtitle.path).exists()) {
+                result.add(new LocalSubtitle(subtitle.path, subtitle.languageCode, subtitle.name));
+            }
+        }
+        return result.isEmpty() ? null : result;
+    }
+
     /** The registry entry behind a Downloads card, or null for any other card. */
     @Nullable
     public DownloadItem itemFor(@Nullable Video video) {
-        if (video == null || video.downloadId == null) {
+        if (video == null) {
             return null;
         }
-        return DownloadRegistry.instance(mContext).find(video.downloadId);
+        DownloadItem item = null;
+        if (video.downloadId != null) {
+            item = DownloadRegistry.instance(mContext).find(video.downloadId);
+        }
+        if (item == null && video.videoId != null && video.isLocal()) {
+            // Opened from history/up-next, not from the Downloads grid: match the finished file.
+            item = DownloadRegistry.instance(mContext).findDone(video.videoId, DownloadOption.KIND_VIDEO);
+        }
+        return item;
+    }
+
+    @Nullable
+    public DownloadExtras extrasFor(@Nullable Video video) {
+        return extrasFor(itemFor(video));
+    }
+
+    @Nullable
+    public DownloadExtras extrasFor(@Nullable DownloadItem item) {
+        return item != null ? DownloadExtras.read(item.extrasPath) : null;
+    }
+
+    /** Whether a validated network is up (auto/manual refresh of download extras). */
+    public static boolean isOnline(Context context) {
+        ConnectivityManager manager = context != null
+                ? (ConnectivityManager) context.getSystemService(Context.CONNECTIVITY_SERVICE) : null;
+        if (manager == null) {
+            return false;
+        }
+        Network active = manager.getActiveNetwork();
+        NetworkCapabilities caps = active != null ? manager.getNetworkCapabilities(active) : null;
+        return caps != null && caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED);
+    }
+
+    /**
+     * Refreshes a download's offline details (issue #199): the watch page calls this when a
+     * downloaded video opens online, the download menu on demand. The callback runs on the main
+     * thread; the registry is told so every bound card/page picks the change up.
+     */
+    public void refreshExtras(@Nullable DownloadItem item, @Nullable Runnable onDone) {
+        if (item == null || !item.isDone() || !DownloadExtrasFetcher.needed(mContext)
+                || !isOnline(mContext)) {
+            if (onDone != null) {
+                new Handler(Looper.getMainLooper()).post(onDone);
+            }
+            return;
+        }
+        DownloadExtrasFetcher.fetchAsync(mContext, item, extras -> new Handler(Looper.getMainLooper()).post(() -> {
+            if (extras != null) {
+                DownloadRegistry.instance(mContext).notifyChanged();
+            }
+            if (onDone != null) {
+                onDone.run();
+            }
+        }));
     }
 
     /** The card for an item - the same instance as long as the item lives, refreshed in place. */
@@ -125,6 +204,7 @@ public final class DownloadsBridge implements VideoDownloads.Handler {
 
     private void sync(Video card, DownloadItem item) {
         card.localUri = item.isDone() ? item.outputUri : null;
+        card.localSubtitles = item.isDone() ? localSubtitles(item) : null;
         card.cardImageUrl = item.thumbPath != null && new File(item.thumbPath).exists()
                 ? Uri.fromFile(new File(item.thumbPath)).toString()
                 : item.thumbUrl;

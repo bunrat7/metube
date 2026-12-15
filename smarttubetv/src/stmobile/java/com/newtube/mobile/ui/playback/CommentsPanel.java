@@ -197,6 +197,8 @@ final class CommentsPanel implements CommentsAdapter.Listener, CommentsPanelLayo
     @Nullable
     private String mCreatorHandle;
     private boolean mSuspended;
+    /** The current page is a download's stored comments (issue #199): no network, no composer. */
+    private boolean mLocalOnly;
     @Nullable
     private Parcelable mSuspendedList;
     @Nullable
@@ -474,6 +476,9 @@ final class CommentsPanel implements CommentsAdapter.Listener, CommentsPanelLayo
         mGeneration++;
         mVideoId = videoId;
         mCount = null;
+        mLocalOnly = false;
+        mListAdapter.setCompose(R.string.mobile_comments_add_hint);
+        mRepliesAdapter.setCompose(R.string.mobile_comments_reply_hint);
         mTop = null;
         mNewest = null;
         mThread = null;
@@ -530,6 +535,36 @@ final class CommentsPanel implements CommentsAdapter.Listener, CommentsPanelLayo
         }
         updateCount();
         mSort.setVisibility(mNewest != null ? View.VISIBLE : View.GONE);
+    }
+
+    /**
+     * NEWTUBE(download-extras): the comments stored with a download (issue #199). They are a
+     * finished first page: no keys, no pagination, no network, and no composer - there is nothing
+     * to post to while the video is a file on the device.
+     */
+    void setLocalComments(@Nullable String count, @Nullable List<CommentItem> comments) {
+        if (comments == null || comments.isEmpty()) {
+            if (mTop != null && mLocalOnly) {
+                mTop = null;
+                resetViews();
+            }
+            mCount = count;
+            updateCount();
+            return;
+        }
+        mLocalOnly = true;
+        mCount = count;
+        mTop = new Feed("local", false);
+        mTop.loaded = true;
+        mTop.entries.addAll(toEntries(comments, false));
+        mListAdapter.setCompose(0);
+        mRepliesAdapter.setCompose(0);
+        updateCount();
+        mSort.setVisibility(View.GONE);
+        if (mLayout.isOpen()) {
+            showListPage();
+            bindFeedToList(mTop, false);
+        }
     }
 
     boolean hasComments() {
@@ -882,11 +917,15 @@ final class CommentsPanel implements CommentsAdapter.Listener, CommentsPanelLayo
     }
 
     private static List<CommentsAdapter.Entry> toEntries(@Nullable CommentGroup group, boolean replies) {
+        return group != null ? toEntries(group.getComments(), replies) : new ArrayList<>();
+    }
+
+    private static List<CommentsAdapter.Entry> toEntries(@Nullable List<CommentItem> comments, boolean replies) {
         List<CommentsAdapter.Entry> entries = new ArrayList<>();
-        if (group == null || group.getComments() == null) {
+        if (comments == null) {
             return entries;
         }
-        for (CommentItem item : group.getComments()) {
+        for (CommentItem item : comments) {
             // A replies page starts with the comment itself, as a bare renderer the parser leaves
             // blank: skip that and any other empty placeholder. (Not CommentItem.isEmpty(), which
             // YouTube's implementation uses to mean "has no replies".)
@@ -1413,7 +1452,8 @@ final class CommentsPanel implements CommentsAdapter.Listener, CommentsPanelLayo
 
     @Override
     public void onLikeClicked(CommentsAdapter.Entry entry) {
-        if (WatchActionFeedback.blockIfSignedOut(mActivity, R.string.mobile_comments_sign_in_to_like)) {
+        // Stored comments have nothing to send to: the like is a local, visual toggle only.
+        if (!mLocalOnly && WatchActionFeedback.blockIfSignedOut(mActivity, R.string.mobile_comments_sign_in_to_like)) {
             return;
         }
         // NEWTUBE(haptics): the like takes effect - the watch page's like clicks the same way.
@@ -1430,7 +1470,7 @@ final class CommentsPanel implements CommentsAdapter.Listener, CommentsPanelLayo
         }
         notifyEntry(entry, CommentsAdapter.PAYLOAD_LIKE);
         String key = entry.item.getNestedCommentsKey();
-        if (key != null && mService != null) {
+        if (!mLocalOnly && key != null && mService != null) {
             RxHelper.execute(mService.toggleLikeObserve(key));
         }
     }
