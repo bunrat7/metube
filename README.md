@@ -33,9 +33,9 @@ shows a YouTube-looking launcher instead.
 
 ## Getting the app
 
-- **APKs** are built by [GitHub Actions](.github/workflows/release.yml) from a `v*` tag and attached
-  to a draft release at [bunrat7/metube/releases](https://github.com/bunrat7/metube/releases). Each
-  build is signed with the fork's release key and carries a build attestation you can check with
+- **APKs** are built by [GitHub Actions](.github/workflows/release.yml) from a `v*` tag and published
+  at [bunrat7/metube/releases](https://github.com/bunrat7/metube/releases). Each build is signed with
+  the fork's release key and carries a build attestation you can check with
   `gh attestation verify MeTube_<version>_arm64-v8a.apk -R bunrat7/metube`.
 - **Requires Android 7.0+.** It has its own package id, so it installs next to the YouTube or
   SmartTube app.
@@ -47,7 +47,7 @@ shows a YouTube-looking launcher instead.
 ```sh
 ANDROID_HOME=<sdk> ./gradlew :smarttubetv:assembleStmobileRelease   # distribution
 ANDROID_HOME=<sdk> ./gradlew :smarttubetv:assembleStmobileDebug     # on-device checks
-# -> smarttubetv/build/outputs/apk/stmobile/<type>/MeTube_<ver>_<abi>.apk
+# -> smarttubetv/build/outputs/renamed_apks/stmobile<type>/MeTube_<ver>_<abi>.apk
 ```
 
 See [docs/BUILDING.md](docs/BUILDING.md) for the full build notes.
