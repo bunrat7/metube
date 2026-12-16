@@ -3,42 +3,8 @@
 Cambios visibles para el usuario, en español. El historial completo de
 versiones anteriores está en [CHANGELOG.md](CHANGELOG.md) (en inglés).
 
-## 1.17.2 — 12-12-2026 — Edición Tricicle
 
-Un guiño en silencio a Tricicle para un reproductor que sigue donde lo dejaste.
-
-### Corregido
-
-- **El minirreproductor conserva la posición en Android 10 y anteriores.**
-  Al ampliarlo, el vídeo podía volver a empezar. También se evita un cierre
-  al volver a la aplicación si ya se había liberado la superficie de vídeo.
-- **El vídeo mantiene la calidad elegida al reintentar la conexión.**
-  NewTube distingue las resoluciones de los vídeos HLS que comparten un
-  identificador y calcula por separado la velocidad del wifi y los datos móviles.
-- **Los directos descartan las actualizaciones que llegan tarde.** Así se
-  evita repetir un fragmento al retroceder en un directo. Al reanudar una
-  descarga, se comprueba que los datos recibidos correspondan al tramo pedido.
-- **El historial conserva el progreso al pasar de un vídeo a otro.** La
-  reproducción automática espera a que se guarde el progreso anterior. Si ya
-  has visto un vídeo entero, una posición antigua del móvil no lo deja a medias.
-- **Los resultados de búsqueda siguen visibles en Android 7 y 8.** Al
-  buscar desde el teclado o elegir una sugerencia, la lista de sugerencias
-  podía tapar los resultados. Al salir de un canal también se recupera la
-  lista de Tú → Canales.
-- **Los controles ocultos ya no abren los capítulos por accidente.**
-  Vuelven los avatares de los canales de música en Inicio. Si usas DeArrow,
-  los títulos y las miniaturas de los siguientes vídeos se actualizan al llegar.
-- **La prueba del proxy usa la dirección que acabas de introducir.**
-  La resolución del nombre del servidor ya no bloquea la pantalla de ajustes
-  durante la prueba.
-
-### Traducciones
-
-- Se han actualizado las traducciones al portugués de Brasil, estonio,
-  indonesio, polaco, rumano y ruso. Gracias a quienes colaboran en
-  [Weblate](https://hosted.weblate.org/projects/newtube/).
-
-## 1.18.0 — 15-12-2026 — Edición del fork MeTube
+## 2.0.0 — 16-12-2026 — Edición del fork MeTube
 
 El primer lanzamiento del fork de bunrat7: un perfil de invitado, una página de
 canal más completa y controles de privacidad sobre NewTube.
@@ -70,6 +36,39 @@ canal más completa y controles de privacidad sobre NewTube.
   etiquetados (MeTube), con un modo de camuflaje opcional que muestra un
   lanzador con aspecto de YouTube.
 
+
+### Corregido y mejorado (heredado de NewTube 1.17.2 "Edición Tricicle")
+
+- **El minirreproductor conserva la posición en Android 10 y anteriores.**
+  Al ampliarlo, el vídeo podía volver a empezar. También se evita un cierre
+  al volver a la aplicación si ya se había liberado la superficie de vídeo.
+- **El vídeo mantiene la calidad elegida al reintentar la conexión.**
+  NewTube distingue las resoluciones de los vídeos HLS que comparten un
+  identificador y calcula por separado la velocidad del wifi y los datos móviles.
+- **Los directos descartan las actualizaciones que llegan tarde.** Así se
+  evita repetir un fragmento al retroceder en un directo. Al reanudar una
+  descarga, se comprueba que los datos recibidos correspondan al tramo pedido.
+- **El historial conserva el progreso al pasar de un vídeo a otro.** La
+  reproducción automática espera a que se guarde el progreso anterior. Si ya
+  has visto un vídeo entero, una posición antigua del móvil no lo deja a medias.
+- **Los resultados de búsqueda siguen visibles en Android 7 y 8.** Al
+  buscar desde el teclado o elegir una sugerencia, la lista de sugerencias
+  podía tapar los resultados. Al salir de un canal también se recupera la
+  lista de Tú → Canales.
+- **Los controles ocultos ya no abren los capítulos por accidente.**
+  Vuelven los avatares de los canales de música en Inicio. Si usas DeArrow,
+  los títulos y las miniaturas de los siguientes vídeos se actualizan al llegar.
+- **La prueba del proxy usa la dirección que acabas de introducir.**
+  La resolución del nombre del servidor ya no bloquea la pantalla de ajustes
+  durante la prueba.
+
+### Traducciones
+
+- Se han actualizado las traducciones al portugués de Brasil, estonio,
+  indonesio, polaco, rumano y ruso. Gracias a quienes colaboran en
+  [Weblate](https://hosted.weblate.org/projects/newtube/).
+
+
 ## 1.17.1 — 22-10-2026 — Edición Pepe Viyuela
 
 "Algo tropieza con la silla, se levanta, y la calidad sigue donde la dejaste."
@@ -85,6 +84,7 @@ llevarse tus ajustes por delante.
   formato, así que todos los vídeos siguientes quedaban limitados. Ahora el
   cambio solo vale para el vídeo que falló; el siguiente vuelve a tu
   elección. Lo mismo con el audio. Gracias al arreglo de SmartTube (#6326).
+
 
 ## 1.17.0 — 20-10-2026 — Edición Florentino Fernández
 
@@ -107,6 +107,7 @@ Inicio y Suscripciones.
 - **Traducciones:** el rumano ya cubre casi todas las pantallas propias de la
   app, gracias a quienes traducen en
   [Weblate](https://hosted.weblate.org/projects/newtube/).
+
 
 ## 1.16.2 — 19-10-2026 — Edición Dani Rovira
 
@@ -142,6 +143,7 @@ quietos con el móvil en horizontal y los vídeos que se ven nítidos antes.
 - Detalles: los menús abiertos del todo conservan las esquinas redondeadas, el
   de Repetición ya no tiene una barra de título vacía y girar el móvil con un
   menú abierto lo cierra.
+
 
 ## 1.16.0 — 19-10-2026 — Edición Andreu Buenafuente
 
@@ -183,6 +185,7 @@ puro, los vídeos verticales de pie y un minuto que ya no tartamudea.
   simplificado, y a medias en rumano, gracias a quienes traducen en
   [Weblate](https://hosted.weblate.org/projects/newtube/).
 
+
 ## 1.15.3 — 13-10-2026 — Edición Berto Romero
 
 "No cambia nada, y esa es la noticia." Homenaje ficticio a Berto Romero para
@@ -196,6 +199,7 @@ una versión que no vas a notar: un cambio de compilación camino de F-Droid.
   biblioteca que declara Google Play Services. No cambia nada en cómo cargan
   los vídeos.
 - **Las traducciones están abiertas en [Weblate](https://hosted.weblate.org/projects/newtube/).**
+
 
 ## 1.15.2 — 13-10-2026 — Edición Joaquín Reyes
 
@@ -216,6 +220,7 @@ sueltos de la 1.15.1.
   puede apagar.**
 - **"Quitar de la lista" en tus propias listas, Ver más tarde incluida
   (#36),** con Deshacer.
+
 
 ## 1.15.1 — 13-10-2026 — Edición José Mota
 
@@ -259,6 +264,7 @@ ese vídeo, que las gallinas que entran por las que salen.
 - Solicitud a F-Droid: el nombre de la app en el código y el bloque de firma
   del APK ya pasan las comprobaciones de F-Droid. En la app no cambia nada.
 
+
 ## 1.15.0 — 02-10-2026 — Edición Los Morancos
 
 "¿Desliza pa'rriba? — ¡Pa'rriba! ¿Y ahora pa'bajo? — ¡Pa'bajo!" Homenaje
@@ -299,6 +305,7 @@ configuración, por fin, cabe en el bolsillo.
 - **El idioma de la app se mantiene con un tema o tamaño forzado.** Algunas
   pantallas salían en el idioma del móvil hasta reabrirlas.
 
+
 ## 1.14.1 — 2026-10-01 — Edición Pepe Viyuela
 
 «¿Subirlo? —Si nunca estuvo bajo, era la app.» Un homenaje inventado a Pepe
@@ -312,6 +319,7 @@ gana una al botón del volumen.
   Ahora hace lo mismo que YouTube: solo baja un vídeo que suena más fuerte que
   el nivel de YouTube, y justo lo que le sobra. El volumen general llega como
   máximo al 100 %, porque los valores más altos no subían nada.
+
 ## 1.14.0 — 01-10-2026 — Edición Cruz y Raya
 
 «¿Y esto qué es, una raya? —Una raya que te sigue el dedo.» Homenaje ficticio
@@ -346,6 +354,7 @@ de estrena una estrella y un botón para compartir.
   largos de secciones en la página de un canal (como «WING IT! Production Logs
   (Pet Projects)») ya no se parten en dos líneas; la pestaña toma el ancho de
   su nombre, como en YouTube.
+
 
 ## 1.13.0 — 30-09-2026 — Edición Faemino y Cansado
 
@@ -386,6 +395,7 @@ progreso como la de YouTube.
   vibración corta; los botones que no reaccionaban al pulsarlos ahora lo
   hacen, y tocar la pestaña en la que estás vuelve el feed arriba. Las
   vibraciones siguen el ajuste de vibración al tocar del teléfono.
+
 
 ## 1.12.0 — 30-09-2026 — Edición Paco Martínez Soria
 
@@ -481,6 +491,7 @@ acaba y adiós a los Shorts.
 - **Algunos vídeos solo se ven en la app de YouTube o tras pagar** (películas
   de pago, algo de música).
 
+
 ## 1.11.0 — 29-09-2026 — Edición Tony Leblanc
 
 «Siempre hay una manera de entrar…» Homenaje ficticio a Tony Leblanc y al
@@ -569,6 +580,7 @@ sola hoja.
 - **El cambio tras un rechazo al minuto se nota:** el vídeo se para un momento
   y puede repetir unos segundos antes de seguir.
 
+
 ## 1.10.4 — 28-09-2026 — Edición Lina Morgan
 
 «Agradecidos y actualizados…» Homenaje ficticio a Lina Morgan y al espíritu de
@@ -604,6 +616,7 @@ actualizaciones» funciona.
   ([#5](https://github.com/aleixrodriala/newtube/issues/5)). Ya sabemos por qué
   y cómo reproducirlos, y lo estamos midiendo en móviles reales antes de
   publicarlo.
+
 
 ## 1.10.3 — 28-09-2026 — Edición Martes y Trece
 
@@ -647,6 +660,7 @@ GitHub.
   porque la biblioteca del motor de JavaScript ya no lleva sus símbolos de
   depuración.
 
+
 ## 1.10.2 — 28-09-2026 — Edición Tip y Coll
 
 «Se coge el móvil. Se va a Ajustes…» Homenaje ficticio a Tip y Coll y sus
@@ -685,6 +699,7 @@ registro.
   no se reconocería. Los primeros 240 caracteres de la página de error de un
   servidor de vídeo se quedan en el registro; es el texto de error genérico de
   YouTube.
+
 
 ## 1.10.1 — 27-09-2026 — Edición Gila
 
@@ -780,6 +795,7 @@ Pixel 9, versiones de distribución, la de la época de la 1.9.0 frente a esta
   con el móvil sin espacio, una descarga puede quedarse en «Terminando…».
 - YouTube aún puede rechazar algunos vídeos y cuentas, y SABR sigue apagado.
 
+
 ## 1.10.0 — 26-09-2026
 
 Etiquetada (`v1.10.0`) e instalada en el Pixel de pruebas, nunca enviada al
@@ -788,6 +804,7 @@ vídeo y dejaba una notificación para seguir durante 10 minutos. En el Android 
 del móvil de pruebas el sistema quitaba esa notificación en pausa al instante,
 así que no quedaba nada que tocar, y se retiró en la 1.10.1 (la X vuelve a
 cerrar el vídeo, como en la 1.9.0). Todo lo demás de la 1.10.0 sale en la 1.10.1.
+
 
 ## 1.9.0 — 11-09-2026 — Edición Chiquito
 
@@ -854,6 +871,7 @@ interfaz del 8 de septiembre y la nueva función de Descargas.
 - Todo lo indicado en 1.8.1 y 1.8.0 sigue vigente: YouTube aún puede rechazar
   algunos vídeos y cuentas, y SABR sigue apagado.
 
+
 ## 1.8.1 — 08-09-2026
 
 ### SABR llega como fuente opcional, desactivada por defecto
@@ -905,6 +923,7 @@ interfaz del 8 de septiembre y la nueva función de Descargas.
   batería.
 - Todo lo indicado en la 1.8.0 sigue vigente, salvo que SABR ya no es solo
   código de prueba.
+
 
 ## 1.8.0 — 08-09-2026 — Edición Eugenio
 
@@ -1020,6 +1039,7 @@ El [mensaje para WhatsApp](docs/releases/whatsapp-1.8.0.txt) y el
 [cartel de Eugenio](images/release_1.8.0.png) acompañan al APK.
 Se instala encima de la anterior. Sin desinstalar. Que las cuentas ya estaban sentadas.
 
+
 ## 1.7.0 — 04-08-2026
 
 Las listas de reproducción por fin se comportan como tales: página de lista
@@ -1106,6 +1126,7 @@ la app en español está por fin en español.
   de YouTube" — falso con la sesión iniciada, y ocupaba justo el sitio donde
   debería poner qué escribir.
 
+
 ## 1.6.1 — 24-07-2026
 
 Ronda de fiabilidad: los errores de reproducción se recuperan antes y se
@@ -1148,6 +1169,7 @@ localizadas, un fallo de PiP).
 - La imagen dentro de imagen (PiP) ya no puede capturar un fotograma de la
   página del vídeo cuando la superficie se soltó durante un cambio de tarea
   o del minirreproductor.
+
 
 ## 1.6.0 — 21-07-2026
 
