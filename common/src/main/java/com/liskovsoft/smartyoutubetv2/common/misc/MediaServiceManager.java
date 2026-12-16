@@ -59,7 +59,8 @@ public class MediaServiceManager implements OnAccountChange {
     private String mSpeculativeVideoId;
     private Disposable mPlaylistGroupAction;
     private Disposable mPlaylistInfosAction;
-    private Disposable mHistoryAction;
+    private final HistoryUpdateQueue mHistoryUpdates =
+            new HistoryUpdateQueue(this::getSelectedAccount, this::sendHistoryUpdate, this::setHistoryBroken);
     private static final int MIN_GRID_GROUP_SIZE = 13;
     private static final int MIN_ROW_GROUP_SIZE = 5;
     private static final int MIN_SCALED_GRID_GROUP_SIZE = 35;
@@ -517,11 +518,15 @@ public class MediaServiceManager implements OnAccountChange {
         if (enable && !ForkPolicy.isTelemetryBlocked() && ForkPolicy.isWatchHistoryReportingEnabled()
                 && !isGuestMode()) { // don't disable history for other clients
             RxHelper.runAsyncUser(() -> mContentService.enableHistory(true));
+        } else {
+            mHistoryUpdates.clear();
         }
     }
 
     public void clearHistory(Context context, Runnable onFinish) {
+        mHistoryUpdates.clear();
         if (isGuestMode()) {
+            // Guest history is a local-only library (issue #119). No account calls, no pings.
             GuestLibrary.instance().clearHistory();
             VideoStateService.instance(context).clear();
             if (onFinish != null) {
@@ -546,7 +551,7 @@ public class MediaServiceManager implements OnAccountChange {
     }
 
     public void updateHistory(Video video, long positionMs) {
-        if (video == null || RxHelper.isAnyActionRunning(mHistoryAction)) {
+        if (video == null) {
             return;
         }
 
@@ -557,22 +562,29 @@ public class MediaServiceManager implements OnAccountChange {
         }
 
         // MeTube(fork): block playback/analytics pings unless the user opted in; watch-history
-        // reporting is a separate switch on top of that.
+        // reporting is a separate switch on top of that. Gate before enqueuing so a blocked
+        // user never schedules the remote update.
         if (ForkPolicy.isTelemetryBlocked() || !ForkPolicy.isWatchHistoryReportingEnabled()) {
             return;
         }
 
-        RxHelper.disposeActions(mHistoryAction);
-
-        Observable<Void> historyObservable;
-
-        if (video.mediaItem != null) {
-            historyObservable = mItemService.updateHistoryPositionObserve(video.mediaItem, positionMs / 1_000f);
-        } else { // video launched form ATV channels
-            historyObservable = mItemService.updateHistoryPositionObserve(video.videoId, positionMs / 1_000f);
+        // Snapshot the id used by updateHistoryPosition without retaining the card; the
+        // serialized history queue (upstream #187) performs the actual remote update.
+        String videoId = video.mediaItem != null ? video.mediaItem.getVideoId() : video.videoId;
+        if (videoId != null) {
+            mHistoryUpdates.offer(videoId, positionMs);
         }
+    }
 
-        mHistoryAction = RxHelper.execute(historyObservable, error -> setHistoryBroken(true), () -> setHistoryBroken(false));
+    private void sendHistoryUpdate(HistoryUpdateQueue.Update update) {
+        // Check the account on the worker too. The selection can change after scheduling the work
+        // and before the service starts it, even before our account-change listener runs.
+        Observable<Void> history = RxHelper.fromRunnable(() -> {
+            if (update.isCurrent()) {
+                mItemService.updateHistoryPosition(update.videoId, update.positionMs / 1_000f);
+            }
+        });
+        RxHelper.execute(history, error -> update.finish(true), () -> update.finish(false));
     }
 
     public void hideNotification(Video item) {
@@ -682,6 +694,7 @@ public class MediaServiceManager implements OnAccountChange {
 
     @Override
     public void onAccountChanged(Account account) {
+        mHistoryUpdates.clear();
         for (AccountChangeListener listener : mAccountListeners) {
             listener.onAccountChanged(account);
         }
