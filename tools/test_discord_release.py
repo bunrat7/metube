@@ -35,7 +35,7 @@ class DiscordReleaseTest(unittest.TestCase):
     def test_missing_section_still_links_the_release(self):
         text = dr.description(dict(RELEASE, body="no sections"))
         self.assertIn("https://example.com/r", text)
-        self.assertIn("NewTube_1.12.0_arm64-v8a.apk", text)
+        self.assertIn("MeTube_1.12.0_arm64-v8a.apk", text)
 
     def test_long_notes_are_cut_at_a_bullet(self):
         body = "### What's new\n" + "\n".join(f"- **Item {i}** " + "x" * 300 for i in range(40))

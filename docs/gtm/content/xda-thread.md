@@ -77,7 +77,7 @@ Given what happened to SmartTube's official APK in December 2025 (it was comprom
 - Published with a **SHA-256** in the release notes. Verify before you install:
 
   ```
-  sha256sum NewTube-<version>-arm64-v8a.apk
+  sha256sum MeTube-<version>-arm64-v8a.apk
   ```
 
   and compare against the hash on the release page.

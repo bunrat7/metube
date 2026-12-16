@@ -25,7 +25,7 @@ git clone --recurse-submodules https://github.com/aleixrodriala/newtube.git
 Install on a connected device, always naming the device:
 
 ```bash
-adb -s DEVICE_SERIAL install -r smarttubetv/build/outputs/renamed_apks/stmobileDebug/NewTube_<version>_universal.apk
+adb -s DEVICE_SERIAL install -r smarttubetv/build/outputs/renamed_apks/stmobileDebug/MeTube_<version>_universal.apk
 ```
 
 On an x86_64 emulator, add `-PemulatorAbi` so Cronet and J2V8 run natively.

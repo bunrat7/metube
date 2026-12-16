@@ -84,7 +84,7 @@ def release_ctx(lang, rel):
     for abi in ABIS:
         key = abi.replace("-", "_")
         ctx["apk_url_" + key], ctx["apk_size_" + key] = RELEASES_URL, ""
-        ctx["apk_name_" + key] = "NewTube_&lt;version&gt;_%s.apk" % abi
+        ctx["apk_name_" + key] = "MeTube_&lt;version&gt;_%s.apk" % abi
     if not rel:
         return ctx
     d = datetime.strptime(rel["date"][:10], "%Y-%m-%d")
