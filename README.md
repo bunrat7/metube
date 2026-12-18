@@ -1,10 +1,8 @@
-# MeTube
-
-An unofficial phone YouTube client, a fork of [NewTube](https://github.com/aleixrodriala/newtube)
+## MeTube
+An unofficial phone YouTube client or alternative frontend if you will and a fork of [NewTube](https://github.com/aleixrodriala/newtube)
 (built on [SmartTube](https://github.com/yuliskov/SmartTube) by [@yuliskov](https://github.com/yuliskov)).
 
-The fork's package id is `io.github.aleixrodriala.arc` — it is brand-neutral on purpose, so the app
-can be renamed without touching the package. It keeps NewTube's engine, its sign-in, and its
+It has NewTube as a base but adds additional features for useability and privacy / security. It keeps NewTube's engine, its sign-in, and its
 SponsorBlock / DeArrow / Return YouTube Dislike integrations, and defaults to YouTube's servers.
 
 ## What this fork adds
@@ -12,21 +10,16 @@ SponsorBlock / DeArrow / Return YouTube Dislike integrations, and defaults to Yo
 On top of upstream NewTube, this fork ships:
 
 - **Guest mode** — browse, watch, keep history, Watch later, local follows and local playlists
-  with no YouTube account at all. Guest data stays on the phone and is independent of any
-  signed-in account, so signing in later never touches it and signing out brings it back.
-- **Unlimited playback queue** — a per-profile queue that is not capped and survives a restart.
-- **Offline downloads** — save videos *and* their subtitles for offline playback; saved items
-  play in the same player and show up in the gallery.
-- **Enhanced channel page** — banner, avatar, name/subscriber count and a Follow/Subscribe
-  control with a notification bell.
-- **Reorganized captions** — auto-translated subtitle tracks are grouped in the caption sheet.
-- **Auto-remove watched** — an opt-in switch that takes a video off Watch later once it's
-  finished.
-- **Privacy hardening** — a set of switches that block telemetry, strip tracking parameters from
-  shared links, gate watch-history reporting, and let you auto-remove watched videos. Everything
-  is opt-in/opt-out and the app still works against YouTube's normal servers.
-- **Quick wins** — quick-access sleep timer, an audio default fallback, a fix for high-bitrate
+  with no YouTube account at all. Guest data stays on the phone and is seperated from sign-in mode data so signing in later never touches it and signing out brings it back.
+- **Better offline downloads** — added ability to save subtitles in all languages with the videos. Ability to automatically download Like / Dislike count, top commenta and YouTube channel icons with the videos, all toggleable and configurable in the settings. Videos still show up in your gallery, just like for NewTube.
+- **Unlimited playback queue** — a simple queue for videos that survives app restarts.
+- **Improved channel page** — banner, avatar, name/subscriber count and a Follow/Subscribe
+  control with the notification bell show up, toggleable in settings. 
+- **Auto-remove watched videos** — option to automatically remove videos from the 'Watch Later' after being watched. 
+- **Quality of life kmpeovements** — quick-access sleep timer, an audio default fallback, a fix to get high-bitrate. 
   video, a hidden cast control, and a default link handler.
+- **Privacy hardening** — a set of switches that block telemetry, strip tracking extensions from
+  shared links and end watch-history reporting. All this without breaking the app or YouTube access.
 
 The launcher icon and app name are rebranded (MeTube), with an optional "camouflage" mode that
 shows a YouTube-looking launcher instead.
@@ -34,11 +27,10 @@ shows a YouTube-looking launcher instead.
 ## Getting the app
 
 - **APKs** are built by [GitHub Actions](.github/workflows/release.yml) from a `v*` tag and published
-  at [bunrat7/metube/releases](https://github.com/bunrat7/metube/releases). Each build is signed with
+  at [/releases](https://github.com/bunrat7/metube/releases). Each build is signed with
   the fork's release key and carries a build attestation you can check with
   `gh attestation verify MeTube_<version>_arm64-v8a.apk -R bunrat7/metube`.
-- **Requires Android 7.0+.** It has its own package id, so it installs next to the YouTube or
-  SmartTube app.
+- **Requires Android 7.0+.** It has its own package id, so it installs next to the YouTube. 
 - **Updates:** install a newer APK over the old one, or use
   [Obtainium](https://obtainium.imranr.dev) and paste `https://github.com/bunrat7/metube`.
 
@@ -54,8 +46,7 @@ See [docs/BUILDING.md](docs/BUILDING.md) for the full build notes.
 
 ## Privacy
 
-MeTube has no analytics, no crash reporting and no ad SDKs, and it sends nothing to the
-developer. It talks to YouTube (which sees what you watch, as anywhere), to the optional
+MeTube has no analytics, no crash reporting and no ad SDKs, and it sends nothing to any devs. It talks to YouTube (which sees what you watch, as anywhere), to the optional
 community services (SponsorBlock, DeArrow, Return YouTube Dislike) that you can switch off, and to
 GitHub for updates. The fork adds explicit controls for telemetry, link sanitizing and
 watch-history reporting. Details are in [PRIVACY.md](PRIVACY.md).
@@ -77,7 +68,4 @@ SmartTube's original README is kept at [docs/UPSTREAM_README_SmartTube.md](docs/
 
 ---
 
-*MeTube is an independent, unofficial project. It is not affiliated with, funded, authorized or
-endorsed by Google LLC, YouTube, or the SmartTube / NewTube maintainers, and it hosts no content.
-Save only what the law and the platform's terms allow you to. YouTube, Android and Google are
-trademarks of Google LLC.*
+*MeTube was not created in affiliation with Google, YouTube, SmartTube and NewTube. It's literally it's own seperate thing built to be better. Nothing is hosted here, everything is down to your own hardware. Plz dont sue if you somehow can.*
