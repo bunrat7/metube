@@ -1,9 +1,14 @@
 ## MeTube
-An unofficial phone YouTube client or alternative frontend if you will and a fork of [NewTube](https://github.com/aleixrodriala/newtube)
+An unofficial phone YouTube client or alternative frontend if you will, and a fork of [NewTube](https://github.com/aleixrodriala/newtube)
 (built on [SmartTube](https://github.com/yuliskov/SmartTube) by [@yuliskov](https://github.com/yuliskov)).
 
-It has NewTube as a base but adds additional features for useability and privacy / security. It keeps NewTube's engine, its sign-in, and its
-SponsorBlock / DeArrow / Return YouTube Dislike integrations, and defaults to YouTube's servers.
+It has NewTube as a base but adds additional features for useability and privacy / security. 
+
+> [!NOTE]
+> This entire repository, like the repo it was forked from is in it's entirety vibe-coded by AI. I believe that AI usage should always be disclosed. 
+>
+> This fork was built using Deepseek-V4.1-Flash-1017 and Deepseek-V4.1-Flash-1214 in T3 Code on OpenCode's free plan.
+> I root for democratization of AI, and FOSS. 
 
 ## What this fork adds
 
