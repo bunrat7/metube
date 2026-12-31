@@ -6,6 +6,7 @@
   player sheets (see sheet_mobile_quality.xml).
 -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
     xmlns:tools="http://schemas.android.com/tools"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
@@ -34,51 +35,104 @@
         android:layout_height="1dp"
         android:background="@color/mobile_color_divider" />
 
-    <TextView
-        android:id="@+id/sleep_timer_status"
+    <!-- Active timer: centered time left above a horizontal draining bar. -->
+    <LinearLayout
+        android:id="@+id/sleep_timer_active"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
+        android:orientation="vertical"
         android:paddingHorizontal="20dp"
-        android:paddingTop="14dp"
-        android:textColor="@color/mobile_color_on_surface_secondary"
-        android:textSize="14sp"
-        tools:text="Pause playback after 30 minutes" />
+        android:paddingTop="18dp"
+        android:paddingBottom="12dp"
+        android:visibility="gone">
 
-    <com.google.android.material.slider.Slider
-        android:id="@+id/sleep_timer_slider"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginHorizontal="16dp"
-        android:layout_marginTop="8dp"
-        android:stepSize="5"
-        android:value="30"
-        android:valueFrom="5"
-        android:valueTo="120" />
+        <TextView
+            android:id="@+id/sleep_timer_active_text"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:gravity="center"
+            android:textColor="@color/mobile_color_on_surface"
+            android:textSize="22sp"
+            android:textStyle="bold"
+            tools:text="12:34" />
+
+        <com.google.android.material.progressindicator.LinearProgressIndicator
+            android:id="@+id/sleep_timer_drain"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:max="1000"
+            android:progress="1000"
+            app:indicatorColor="@color/mobile_sleep_slider_active"
+            app:trackColor="@color/mobile_sleep_slider_inactive"
+            app:trackCornerRadius="2dp"
+            app:trackThickness="4dp" />
+    </LinearLayout>
 
     <LinearLayout
+        android:id="@+id/sleep_timer_setup"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:orientation="horizontal"
-        android:paddingHorizontal="20dp"
-        android:paddingBottom="6dp">
+        android:orientation="vertical">
 
         <TextView
-            android:layout_width="0dp"
+            android:id="@+id/sleep_timer_status"
+            android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_weight="1"
-            android:text="@string/mobile_sleep_five_min"
+            android:paddingHorizontal="20dp"
+            android:paddingTop="14dp"
             android:textColor="@color/mobile_color_on_surface_secondary"
-            android:textSize="12sp" />
+            android:textSize="14sp"
+            tools:text="Pause playback after 30 minutes" />
 
-        <TextView
-            android:layout_width="0dp"
+        <com.google.android.material.slider.Slider
+            android:id="@+id/sleep_timer_slider"
+            android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_weight="1"
-            android:gravity="end"
-            android:text="@string/mobile_sleep_two_hours"
-            android:textColor="@color/mobile_color_on_surface_secondary"
-            android:textSize="12sp" />
+            android:layout_marginHorizontal="16dp"
+            android:layout_marginTop="8dp"
+            android:stepSize="5"
+            android:value="30"
+            android:valueFrom="5"
+            android:valueTo="120"
+            app:haloColor="#33FFFFFF"
+            app:labelBehavior="floating"
+            app:labelStyle="@style/Widget.MeTube.SleepSliderLabel"
+            app:thumbColor="@color/mobile_sleep_slider_active"
+            app:thumbElevation="0dp"
+            app:thumbRadius="9dp"
+            app:tickColorActive="@color/mobile_sleep_slider_active"
+            app:tickColorInactive="@color/mobile_sleep_slider_inactive"
+            app:tickVisible="false"
+            app:trackColorActive="@color/mobile_sleep_slider_active"
+            app:trackColorInactive="@color/mobile_sleep_slider_inactive"
+            app:trackHeight="4dp" />
 
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="horizontal"
+            android:paddingHorizontal="20dp"
+            android:paddingBottom="6dp">
+
+            <TextView
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:text="@string/mobile_sleep_five_min"
+                android:textColor="@color/mobile_color_on_surface_secondary"
+                android:textSize="12sp" />
+
+            <TextView
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:gravity="end"
+                android:text="@string/mobile_sleep_two_hours"
+                android:textColor="@color/mobile_color_on_surface_secondary"
+                android:textSize="12sp" />
+
+        </LinearLayout>
     </LinearLayout>
 
     <LinearLayout

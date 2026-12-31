@@ -8,6 +8,7 @@ import com.liskovsoft.sharedutils.mylogger.Log;
 import com.liskovsoft.sharedutils.prefs.GlobalPreferences;
 import com.liskovsoft.smartyoutubetv2.common.app.models.playback.service.VideoStateService;
 import com.liskovsoft.smartyoutubetv2.common.app.models.playback.service.VideoStateService.State;
+import com.liskovsoft.smartyoutubetv2.common.misc.ForkPolicy;
 import com.liskovsoft.smartyoutubetv2.common.misc.NetPath;
 import com.liskovsoft.smartyoutubetv2.common.prefs.BlockedChannelData;
 
@@ -531,7 +532,7 @@ public class VideoGroup {
     }
 
     private boolean isWatchedAndRecommended(Video video) {
-        if (video == null) {
+        if (video == null || !ForkPolicy.isHideWatchedHomeEnabled()) {
             return false;
         }
 

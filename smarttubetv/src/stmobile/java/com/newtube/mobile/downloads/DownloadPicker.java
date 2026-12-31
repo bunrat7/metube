@@ -16,12 +16,15 @@ import com.liskovsoft.smartyoutubetv2.common.app.models.playback.ui.UiOptionItem
 import com.liskovsoft.smartyoutubetv2.common.app.presenters.AppDialogPresenter;
 import com.liskovsoft.youtubeapi.service.YouTubeMediaItemService;
 import com.liskovsoft.smartyoutubetv2.tv.R;
+import com.newtube.mobile.prefs.MeTubePrefs;
 import com.newtube.mobile.ui.browse.MobileBrowseActivity;
 import com.newtube.mobile.ui.common.MetaSeparator;
 import com.newtube.mobile.ui.common.MobileSnackbar;
+import com.newtube.mobile.ui.common.SubtitlePriority;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 
 import io.reactivex.rxjava3.android.schedulers.AndroidSchedulers;
 import io.reactivex.rxjava3.disposables.Disposable;
@@ -100,13 +103,26 @@ public final class DownloadPicker {
         // Nothing is checked by default.
         List<OptionItem> subtitleOptions = new ArrayList<>();
         if (info.getSubtitles() != null && !info.getSubtitles().isEmpty()) {
+            MeTubePrefs subtitlePrefs = MeTubePrefs.instance(context);
+            Locale appLocale = context.getResources().getConfiguration().getLocales().get(0);
+            List<MediaSubtitle> downloadable = new ArrayList<>();
             for (MediaSubtitle subtitle : info.getSubtitles()) {
                 if (subtitle == null || subtitle.getBaseUrl() == null
                         || subtitle.getBaseUrl().contains("tlang=")) {
                     continue;
                 }
-                String name = subtitle.getName() != null && !subtitle.getName().isEmpty()
-                        ? subtitle.getName() : subtitle.getLanguageCode();
+                downloadable.add(subtitle);
+            }
+            // Real subtitles first regardless of language, then the app language, then the
+            // optional preferred languages, then the rest.
+            downloadable = SubtitlePriority.sortSubtitleOptions(downloadable, appLocale,
+                    subtitlePrefs.isSubtitlePrioritizeOtherLanguagesEnabled(),
+                    subtitlePrefs.getSubtitleOtherLanguages());
+            for (MediaSubtitle subtitle : downloadable) {
+                String name = SubtitlePriority.label(subtitle);
+                if (name.isEmpty()) {
+                    name = subtitle.getLanguageCode();
+                }
                 subtitleOptions.add(UiOptionItem.from(name, subtitle.getLanguageCode(),
                         optionItem -> { }, false, subtitle));
             }

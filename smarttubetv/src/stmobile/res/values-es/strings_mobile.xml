@@ -72,6 +72,12 @@
     <!-- Playlist page header -->
     <string name="mobile_playlist_play_all">Reproducir todo</string>
     <string name="mobile_playlist_shuffle">Aleatorio</string>
+    <string name="mobile_playlist_download_title">Descargar lista de reproducción</string>
+    <string name="mobile_playlist_download_best">Mejor disponible</string>
+    <string name="mobile_playlist_download_preparing">Preparando la lista…</string>
+    <string name="mobile_playlist_download_started">Lista añadida a descargas (%1$d)</string>
+    <string name="mobile_playlist_download_none">No hay nada nuevo que descargar</string>
+    <string name="mobile_playlist_download_failed">No se ha podido cargar esta lista</string>
 
     <!-- Watch-page Save action -->
     <string name="mobile_watch_save">Guardar</string>
@@ -200,6 +206,12 @@
     <string name="mobile_comments_delete_message">Se eliminará para todos.</string>
     <string name="mobile_comments_delete_cancel">Cancelar</string>
     <string name="mobile_comments_deleted">Comentario eliminado</string>
+    <string name="mobile_comments_just_now">Ahora mismo</string>
+    <string name="mobile_queued_offline">En cola - se sincronizará al conectarte</string>
+    <string name="mobile_liked_offline">Me gusta - se sincronizará al conectarte</string>
+    <string name="mobile_like_removed_offline">Me gusta quitado - se sincronizará al conectarte</string>
+    <string name="mobile_disliked_offline">No me gusta - se sincronizará al conectarte</string>
+    <string name="mobile_dislike_removed_offline">No me gusta quitado - se sincronizará al conectarte</string>
     <string name="mobile_comments_delete_failed">No se ha podido eliminar el comentario</string>
     <plurals name="mobile_comments_replies">
         <item quantity="one">%1$d respuesta</item>
@@ -359,6 +371,7 @@
     <string name="mobile_download_error_link">El enlace de descarga ha caducado. Toca para reintentar.</string>
     <string name="mobile_download_done_title">Descarga completada</string>
     <string name="mobile_download_play">Reproducir</string>
+    <string name="mobile_download_play_partial">Reproducir la parte descargada</string>
     <string name="mobile_download_retry">Reintentar la descarga</string>
     <string name="mobile_download_cancel">Cancelar la descarga</string>
     <string name="mobile_download_delete">Eliminar la descarga</string>
@@ -423,4 +436,32 @@
     <string name="mobile_about_share_text">MeTube, un cliente de YouTube para móviles basado en SmartTube: %1$s</string>
     <string name="sabr_vod_option">Preferir SABR aunque haya enlaces (experimental; próximo vídeo)</string>
     <string name="sabr_vod_stopped">Se ha detenido la reproducción SABR experimental. Pulsa reproducir para reintentar o desactiva SABR en Ajustes.</string>
+
+    <!-- Cabecera del canal: suscriptores y última subida, separados por un punto. -->
+    <string name="mobile_channel_last_upload">última subida %1$s</string>
+    <string name="mobile_channel_time_just_now">ahora mismo</string>
+    <plurals name="mobile_channel_minutes_ago">
+        <item quantity="one">hace %1$d minuto</item>
+        <item quantity="other">hace %1$d minutos</item>
+    </plurals>
+    <plurals name="mobile_channel_hours_ago">
+        <item quantity="one">hace %1$d hora</item>
+        <item quantity="other">hace %1$d horas</item>
+    </plurals>
+    <plurals name="mobile_channel_days_ago">
+        <item quantity="one">hace %1$d día</item>
+        <item quantity="other">hace %1$d días</item>
+    </plurals>
+    <plurals name="mobile_channel_weeks_ago">
+        <item quantity="one">hace %1$d semana</item>
+        <item quantity="other">hace %1$d semanas</item>
+    </plurals>
+    <plurals name="mobile_channel_months_ago">
+        <item quantity="one">hace %1$d mes</item>
+        <item quantity="other">hace %1$d meses</item>
+    </plurals>
+    <plurals name="mobile_channel_years_ago">
+        <item quantity="one">hace %1$d año</item>
+        <item quantity="other">hace %1$d años</item>
+    </plurals>
 </resources>

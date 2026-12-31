@@ -4,6 +4,106 @@ Cambios visibles para el usuario, en español. El historial completo de
 versiones anteriores está en [CHANGELOG.md](CHANGELOG.md) (en inglés).
 
 
+## 2.1.0 — 31-12-2026
+
+Una gran actualización de comentarios para MeTube: descargas que crecen mientras
+se reproducen, listas completas, actividad sin conexión que se sincroniza, un
+reproductor más tranquilo, ajustes más claros y una larga lista de correcciones.
+
+### Nuevo
+
+- **Ver descargas mientras se descargan.** Los vídeos se descargan de forma
+  progresiva de principio a fin, y un vídeo que ya ha empezado a descargarse (o
+  que falló a medias) se puede reproducir hasta el punto descargado al momento.
+  Las descargas fallidas conservan sus partes para reintentar o ver lo descargado.
+- **Descargar listas de reproducción completas en orden.** La cabecera de las
+  listas tiene un botón de descarga con perfiles de calidad (Mejor disponible,
+  1080p, 720p, 480p, 360p o Solo audio). Cada vídeo que falte se resuelve en el
+  orden de la lista y se pone en cola en ese mismo orden; se omiten los ya
+  terminados y los activos.
+- **Me gusta, no me gusta y comentarios sin conexión para usuarios con sesión.**
+  Las valoraciones de vídeos descargados, y los me gusta, respuestas, comentarios
+  y borrado de comentarios funcionan sin conexión. Las acciones se ponen en cola
+  y se suben cuando vuelve la conexión, con Deshacer para los cambios en cola.
+  Los vídeos descargados también guardan y muestran el número de no me gusta sin
+  conexión (se guardan los datos de Return YouTube Dislike cuando están
+  disponibles).
+- **Proxy de YouTube respetuoso con la privacidad.** Un proxy opcional obtiene
+  las páginas públicas de canales, banners y fuentes RSS de YouTube a través de
+  un front-end compatible (por defecto: `inv.nadeko.net`), con dirección
+  editable. Las direcciones vacías o no válidas vuelven a la predeterminada. Las
+  páginas de cuenta, las recomendaciones y la reproducción siguen usando la API
+  de YouTube para que el inicio siga funcionando.
+- **Banners reales de canal y fechas de subida.** Las cabeceras de canal ahora
+  obtienen el banner real y la última subida en vez de reutilizar la miniatura
+  de un vídeo. La cabecera muestra el nombre del canal y después el número de
+  suscriptores y "última subida …" separados por `•`; Suscribirse queda al lado
+  cuando hay sitio y pasa a su propia fila cuando no lo hay. Los millones se
+  muestran siempre con `M` mayúscula.
+- **Menú Guardar unificado.** "Añadir a Ver más tarde", "Añadir a una lista" y
+  "Añadir a nueva lista" ahora son una sola entrada **Guardar en…**. Ver más
+  tarde sigue siendo un destino aparte y no aparece como una lista normal.
+- **Orden de subtítulos e idioma de audio.** Los subtítulos reales van siempre
+  primero sea cual sea el idioma; después el idioma de la app y luego una lista
+  opcional de idiomas de subtítulos preferidos. La reproducción en línea usa por
+  defecto subtítulos en el idioma de la app. Los ajustes del reproductor incluyen
+  un selector de idioma de audio debajo del de subtítulos.
+- **Personalización del reproductor.** El temporizador de sueño es un deslizador
+  blanco/gris claro con un globo de valor más claro; una vez fijado se convierte
+  en una barra horizontal que se vacía con el tiempo restante centrado encima. El
+  botón de subtítulos es un 10 % más grande, los iconos de sueño/subtítulos/ajustes
+  están centrados en el orden sueño, subtítulos, ajustes, y una pantalla de
+  ajustes con arrastre permite reordenar u ocultar los iconos de arriba a la
+  derecha (sueño, subtítulos, Cast; ajustes siempre visible). El deslizamiento
+  lateral para saltar es más suave y los bordes de la pantalla tienen una zona
+  muerta.
+- **Imagen en imagen sobre Ajustes.** Al iniciar PiP se abre Ajustes a su lado
+  para que el vídeo siga reproduciéndose mientras cambias opciones.
+- **Controles del feed.** Oculta, atenúa o mantén los vídeos vistos en Inicio y
+  Suscripciones, y gestiona canales y palabras clave bloqueados desde Ajustes.
+  También se puede bloquear un canal desde el menú ⋮ de un vídeo.
+- **Avatares de comentarios más limpios.** Los comentarios descargados y los
+  avatares de reserva usan un degradado de color generado localmente con la
+  primera letra del autor en vez de descargar o reutilizar fotos de perfil.
+- **Ajustes reorganizados.** Las opciones se agrupan en secciones más sencillas,
+  con Calidad, Subtítulos, SponsorBlock y DeArrow dentro de Reproducción; todas
+  siguen disponibles y se pueden buscar. La copia de seguridad aclara que solo
+  contiene ajustes de MeTube (sin vídeos, archivos ni datos de cuenta) y la copia
+  local está desactivada por defecto.
+- **Iconos del lanzador.** El icono predeterminado de MeTube es el logotipo de
+  YouTube en blanco y negro. El antiguo "modo camuflaje" ahora es "Modo
+  discreto" y muestra el icono y nombre reales de YouTube en rojo en la pantalla
+  de inicio.
+
+### Valores predeterminados cambiados
+
+- Mostrar el número de no me gusta está activado por defecto.
+- "Avisar de promoción pagada" está activado por defecto.
+- SponsorBlock omite solo patrocinios y autopromoción no remunerada por
+  defecto; el resto de categorías quedan en "Preguntarme". Todas se pueden
+  ajustar.
+- Pausar el vídeo al terminar está activado por defecto.
+- La copia de seguridad local está desactivada por defecto.
+- Los valores por defecto de preferencias, copia de seguridad e informe de
+  visualizaciones ya existentes no cambian.
+
+### Corregido y mejorado
+
+- **Actualizar Inicio** carga contenido nuevo sin vaciar el feed ni mostrar un
+  esqueleto.
+- **Los títulos de DeArrow son coherentes** en la página del vídeo, y los títulos
+  de DeArrow que faltan se obtienen al abrir el vídeo.
+- **El título de la pantalla de visionado** queda centrado verticalmente con los
+  iconos superiores.
+- **Los avisos y notificaciones** duran menos tiempo.
+- **Descargas y reproducción** son más eficientes: la resolución de listas indexa
+  el registro de descargas una sola vez, los elementos diferidos de listas
+  resuelven su formato al iniciar el trabajo, y la reproducción parcial limpia
+  los archivos cuando el último reproductor que los usa los suelta.
+- **Rendimiento general:** normalización más rápida del texto de suscriptores,
+  orden de subtítulos más barato, avatares de comentarios más ligeros y menos
+  asignaciones en el reproductor y las listas.
+
 ## 2.0.0 — 16-12-2026 — Edición del fork MeTube
 
 El primer lanzamiento del fork de bunrat7: un perfil de invitado, una página de

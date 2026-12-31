@@ -4,6 +4,11 @@
          ones (the palette the app shipped before the Theme setting, unchanged). A colour with no
          night entry is the same in both themes: the accent, and everything drawn over pictures. -->
     <color name="mobile_color_primary">#FF0000</color>
+    <!-- Sleep-timer slider: always white / light grey, independent of the light/dark palette. -->
+    <color name="mobile_sleep_slider_active">#FFF2F2F2</color>
+    <color name="mobile_sleep_slider_inactive">#55FFFFFF</color>
+    <color name="mobile_sleep_slider_label_bg">#FFF2F2F2</color>
+    <color name="mobile_sleep_slider_label_text">#FF111111</color>
     <color name="mobile_color_primary_dark">#CC0000</color>
     <!-- Cast: the only place the app tints an icon to show a live connection. Was the stock
          Material pink (#FF4081) inherited from the theme's colorAccent, which leaked into

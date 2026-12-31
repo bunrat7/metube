@@ -7,6 +7,7 @@ import android.text.TextUtils;
 import android.view.View;
 import android.widget.ImageButton;
 import android.widget.ImageView;
+import android.widget.LinearLayout;
 import android.widget.ProgressBar;
 import android.widget.TextView;
 
@@ -20,7 +21,6 @@ import androidx.swiperefreshlayout.widget.SwipeRefreshLayout;
 import com.bumptech.glide.Glide;
 import com.google.android.material.button.MaterialButton;
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
-import com.google.android.material.snackbar.Snackbar;
 import com.google.android.material.tabs.TabLayout;
 import com.liskovsoft.mediaserviceinterfaces.MediaItemService;
 import com.liskovsoft.mediaserviceinterfaces.data.MediaItem;
@@ -33,6 +33,7 @@ import com.liskovsoft.smartyoutubetv2.common.app.presenters.ChannelPresenter;
 import com.liskovsoft.smartyoutubetv2.common.app.views.ChannelView;
 import com.liskovsoft.smartyoutubetv2.common.misc.GuestLibrary;
 import com.liskovsoft.smartyoutubetv2.common.misc.MediaServiceManager;
+import com.liskovsoft.smartyoutubetv2.common.utils.DisplayText;
 import com.liskovsoft.smartyoutubetv2.common.utils.LoadFailure;
 import com.liskovsoft.smartyoutubetv2.tv.R;
 import com.liskovsoft.youtubeapi.service.YouTubeServiceManager;
@@ -106,6 +107,9 @@ public class MobileChannelActivity extends MobileActivity
 
     // MeTube(fork, issue #188): channel header (banner, avatar, name/subs, subscribe, bell).
     private View mHeader;
+    private LinearLayout mHeaderBody;
+    private LinearLayout mHeaderInfoRow;
+    private LinearLayout mHeaderActions;
     private ImageView mBanner;
     private ImageView mAvatar;
     private TextView mHeaderName;
@@ -116,8 +120,12 @@ public class MobileChannelActivity extends MobileActivity
     private String mHeaderKey;
     private String mHeaderNameText;
     private String mCardAvatarUrl;
-    private String mCardBannerUrl;
     private String mCardSubsText;
+    private String mCardBannerUrl;
+    private long mLastUploadMs;
+    private String mHeaderInfoChannelId;
+    private boolean mHeaderInfoRequested;
+    private boolean mHeaderActionsInline;
     private boolean mMetadataRequested;
     private boolean mMetadataLoaded;
     private boolean mHeaderSubscribed;
@@ -212,13 +220,16 @@ public class MobileChannelActivity extends MobileActivity
             mHeaderKey = key;
             resetHeaderMetadata();
         }
-        mCardBannerUrl = channel != null ? channel.bgImageUrl : null;
+        // bgImageUrl is the newest video's thumbnail, not the channel banner. Leave it alone
+        // and let ChannelHeaderFetcher load the real banner from the channel page.
         mCardAvatarUrl = channel != null ? channel.getCardImageUrl() : null;
         mCardSubsText = channel != null
-                ? Helpers.firstNonNull(channel.subscriberCount, Helpers.toString(channel.getSecondTitle())) : null;
+                ? DisplayText.fixMillions(Helpers.firstNonNull(channel.subscriberCount,
+                        Helpers.toString(channel.getSecondTitle()))) : null;
         applyBanner();
         applyAvatar();
         refreshHeader();
+        maybeLoadChannelInfo();
     }
 
     /** NEWTUBE: name a link-opened channel once its first videos arrive. */
@@ -253,12 +264,20 @@ public class MobileChannelActivity extends MobileActivity
         mLoadState = new PageLoadState(findViewById(R.id.mobile_page_load_state), this::retryFirstPage);
 
         mHeader = findViewById(R.id.mobile_channel_header);
+        mHeaderBody = findViewById(R.id.mobile_channel_header_body);
+        mHeaderInfoRow = findViewById(R.id.mobile_channel_header_info_row);
+        mHeaderActions = findViewById(R.id.mobile_channel_header_actions);
         mBanner = findViewById(R.id.mobile_channel_banner);
         mAvatar = findViewById(R.id.mobile_channel_avatar);
         mHeaderName = findViewById(R.id.mobile_channel_header_name);
         mHeaderSubs = findViewById(R.id.mobile_channel_header_subs);
         mSubscribeButton = findViewById(R.id.mobile_channel_subscribe);
         mBellButton = findViewById(R.id.mobile_channel_bell);
+        mHeaderBody.addOnLayoutChangeListener((v, left, top, right, bottom, oldLeft, oldTop, oldRight, oldBottom) -> {
+            if (right - left != oldRight - oldLeft) {
+                postHeaderActionsLayout(false);
+            }
+        });
     }
 
     // ---------------------------------------------------------------------------------
@@ -280,6 +299,10 @@ public class MobileChannelActivity extends MobileActivity
         mMetadataSubscriberCount = null;
         mNotificationStates = null;
         mSelectedNotificationIndex = -1;
+        mCardBannerUrl = null;
+        mLastUploadMs = 0;
+        mHeaderInfoChannelId = null;
+        mHeaderInfoRequested = false;
     }
 
     private String resolveChannelId() {
@@ -292,7 +315,98 @@ public class MobileChannelActivity extends MobileActivity
     }
 
     private String headerSubsText() {
-        return Helpers.firstNonNull(mMetadataSubscriberCount, mCardSubsText);
+        return DisplayText.fixMillions(Helpers.firstNonNull(mMetadataSubscriberCount, mCardSubsText));
+    }
+
+    private void maybeLoadChannelInfo() {
+        if (!mHeaderEnabled) {
+            return;
+        }
+        final String id = resolveChannelId();
+        if (TextUtils.isEmpty(id) || id.length() < 10) {
+            return;
+        }
+        if (mHeaderInfoRequested && Helpers.equals(id, mHeaderInfoChannelId)) {
+            return;
+        }
+        mHeaderInfoRequested = true;
+        mHeaderInfoChannelId = id;
+        ChannelHeaderFetcher.fetch(this, id, info -> {
+            if (info == null || isFinishing() || isDestroyed()) {
+                return;
+            }
+            runOnUiThread(() -> {
+                if (!Helpers.equals(id, resolveChannelId())
+                        && !Helpers.equals(id, mHeaderInfoChannelId)) {
+                    return;
+                }
+                boolean changed = false;
+                if (!TextUtils.isEmpty(info.bannerUrl)
+                        && !info.bannerUrl.equals(mCardBannerUrl)) {
+                    mCardBannerUrl = info.bannerUrl;
+                    changed = true;
+                }
+                if (info.lastUploadMs > 0 && info.lastUploadMs != mLastUploadMs) {
+                    mLastUploadMs = info.lastUploadMs;
+                    changed = true;
+                }
+                if (changed) {
+                    applyBanner();
+                    refreshHeader();
+                }
+            });
+        });
+    }
+
+    @Nullable
+    private String lastUploadRelative() {
+        if (mLastUploadMs <= 0) {
+            return null;
+        }
+        long delta = Math.max(0, System.currentTimeMillis() - mLastUploadMs);
+        long minutes = delta / 60_000L;
+        if (minutes < 1) {
+            return getString(R.string.mobile_channel_time_just_now);
+        }
+        if (minutes < 60) {
+            int value = (int) minutes;
+            return getResources().getQuantityString(R.plurals.mobile_channel_minutes_ago, value, value);
+        }
+        long hours = minutes / 60;
+        if (hours < 24) {
+            int value = (int) hours;
+            return getResources().getQuantityString(R.plurals.mobile_channel_hours_ago, value, value);
+        }
+        long days = hours / 24;
+        if (days < 7) {
+            int value = (int) days;
+            return getResources().getQuantityString(R.plurals.mobile_channel_days_ago, value, value);
+        }
+        if (days < 30) {
+            int value = (int) (days / 7);
+            return getResources().getQuantityString(R.plurals.mobile_channel_weeks_ago, value, value);
+        }
+        if (days < 365) {
+            int value = (int) (days / 30);
+            return getResources().getQuantityString(R.plurals.mobile_channel_months_ago, value, value);
+        }
+        int years = (int) (days / 365);
+        return getResources().getQuantityString(R.plurals.mobile_channel_years_ago, years, years);
+    }
+
+    private String headerMetaText() {
+        String subs = headerSubsText();
+        String lastUpload = lastUploadRelative();
+        if (!TextUtils.isEmpty(lastUpload)) {
+            lastUpload = getString(R.string.mobile_channel_last_upload, lastUpload);
+        }
+        if (!TextUtils.isEmpty(subs) && !TextUtils.isEmpty(lastUpload)) {
+            return subs + " \u2022 " + lastUpload;
+        }
+        if (!TextUtils.isEmpty(subs)) {
+            return subs;
+        }
+        return lastUpload;
     }
 
     private Video buildHeaderChannel() {
@@ -358,7 +472,7 @@ public class MobileChannelActivity extends MobileActivity
         }
         mHeader.setVisibility(View.VISIBLE);
         mHeaderName.setText(headerName());
-        String subs = headerSubsText();
+        String subs = headerMetaText();
         if (TextUtils.isEmpty(subs)) {
             mHeaderSubs.setVisibility(View.GONE);
         } else {
@@ -383,6 +497,89 @@ public class MobileChannelActivity extends MobileActivity
                     && mSelectedNotificationIndex == mNotificationStates.size() - 1;
             mBellButton.setImageResource(alertsOff ? R.drawable.ic_mobile_bell_off : R.drawable.ic_mobile_bell);
         }
+        postHeaderActionsLayout(true);
+    }
+
+    private void postHeaderActionsLayout(boolean force) {
+        if (mHeaderBody == null) {
+            return;
+        }
+        final boolean forceLayout = force;
+        mHeaderBody.post(() -> applyHeaderActionsLayout(forceLayout));
+    }
+
+    /**
+     * Put Subscribe/bell beside the channel text when there is room (tablets/landscape), or as a
+     * full-width, taller row underneath on narrow phones. Decided from the measured width rather
+     * than the name length so a long channel name can never squeeze the buttons off screen.
+     */
+    private void applyHeaderActionsLayout(boolean force) {
+        if (mHeaderBody == null || mHeaderInfoRow == null || mHeaderActions == null
+                || mSubscribeButton == null || mBellButton == null) {
+            return;
+        }
+        int width = mHeaderBody.getWidth();
+        if (width <= 0) {
+            return;
+        }
+        int density = Math.round(getResources().getDisplayMetrics().density);
+        int padding = mHeaderBody.getPaddingLeft() + mHeaderBody.getPaddingRight();
+        int avatar = mAvatar != null && mAvatar.getWidth() > 0 ? mAvatar.getWidth()
+                : getResources().getDimensionPixelSize(R.dimen.mobile_channel_header_avatar);
+        CharSequence label = mSubscribeButton.getText() != null ? mSubscribeButton.getText() : "";
+        int actionsWidth = (int) Math.ceil(mSubscribeButton.getPaint().measureText(label.toString()))
+                + 44 * density;
+        if (mBellButton.getVisibility() == View.VISIBLE) {
+            actionsWidth += 56 * density;
+        }
+        int gap = 8 * density;
+        int minTextWidth = 168 * density;
+        boolean inline = width - padding - avatar - gap - actionsWidth - gap >= minTextWidth;
+        if (!force && inline == mHeaderActionsInline && mHeaderActions.getParent() != null) {
+            return;
+        }
+        mHeaderActionsInline = inline;
+        if (mHeaderActions.getParent() instanceof android.view.ViewGroup) {
+            ((android.view.ViewGroup) mHeaderActions.getParent()).removeView(mHeaderActions);
+        }
+        if (inline) {
+            mHeaderInfoRow.addView(mHeaderActions);
+            LinearLayout.LayoutParams actionsLp = new LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+            actionsLp.setMarginStart(gap);
+            mHeaderActions.setLayoutParams(actionsLp);
+            mHeaderActions.setOrientation(LinearLayout.HORIZONTAL);
+            mHeaderActions.setGravity(android.view.Gravity.CENTER_VERTICAL);
+            mHeaderActions.setPadding(0, 0, 0, 0);
+            LinearLayout.LayoutParams subLp = new LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+            mSubscribeButton.setLayoutParams(subLp);
+            mSubscribeButton.setMinHeight(40 * density);
+            mSubscribeButton.setMinWidth(0);
+            mSubscribeButton.setPadding(16 * density, 0, 16 * density, 0);
+        } else {
+            mHeaderBody.addView(mHeaderActions);
+            LinearLayout.LayoutParams actionsLp = new LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+            actionsLp.topMargin = 8 * density;
+            mHeaderActions.setLayoutParams(actionsLp);
+            mHeaderActions.setOrientation(LinearLayout.HORIZONTAL);
+            mHeaderActions.setGravity(android.view.Gravity.CENTER_VERTICAL);
+            mHeaderActions.setPadding(0, 0, 0, 0);
+            boolean bellVisible = mBellButton.getVisibility() == View.VISIBLE;
+            LinearLayout.LayoutParams subLp = new LinearLayout.LayoutParams(
+                    0, LinearLayout.LayoutParams.WRAP_CONTENT, bellVisible ? 1f : 0f);
+            if (!bellVisible) {
+                subLp.width = LinearLayout.LayoutParams.MATCH_PARENT;
+                subLp.weight = 0f;
+            }
+            mSubscribeButton.setLayoutParams(subLp);
+            mSubscribeButton.setMinHeight(48 * density);
+            mSubscribeButton.setMinWidth(0);
+            mSubscribeButton.setPadding(16 * density, 4 * density, 16 * density, 4 * density);
+        }
+        mHeaderActions.requestLayout();
+        mHeaderBody.requestLayout();
     }
 
     private void maybeLoadHeaderMetadata(@Nullable List<Video> videos) {
@@ -413,7 +610,7 @@ public class MobileChannelActivity extends MobileActivity
                 mMetadataLoaded = true;
                 mMetadataChannelId = metadata.getChannelId();
                 mMetadataAvatarUrl = metadata.getAuthorImageUrl();
-                mMetadataSubscriberCount = metadata.getSubscriberCount();
+                mMetadataSubscriberCount = DisplayText.fixMillions(metadata.getSubscriberCount());
                 mHeaderSubscribed = metadata.isSubscribed();
                 mNotificationStates = metadata.getNotificationStates();
                 mSelectedNotificationIndex = -1;
@@ -432,6 +629,7 @@ public class MobileChannelActivity extends MobileActivity
                 }
                 applyAvatar();
                 refreshHeader();
+                maybeLoadChannelInfo();
             });
         });
     }
@@ -1046,10 +1244,9 @@ public class MobileChannelActivity extends MobileActivity
 
             if (hasContent()) {
                 if (state != LoadFailure.EMPTY) {
-                    Snackbar.make(findViewById(android.R.id.content),
+                    MobileSnackbar.show(this,
                             state == LoadFailure.NO_CONNECTION
-                                    ? R.string.mobile_empty_no_connection : R.string.mobile_refresh_error,
-                            Snackbar.LENGTH_SHORT).show();
+                                    ? R.string.mobile_empty_no_connection : R.string.mobile_refresh_error);
                 }
                 return;
             }

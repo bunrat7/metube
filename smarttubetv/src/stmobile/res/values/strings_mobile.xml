@@ -2,8 +2,8 @@
 <resources>
     <!-- MeTube(fork): app name override for the phone flavor. -->
     <string name="app_name" translatable="false">MeTube</string>
-    <!-- Cosmetic camouflage launcher label (Settings > General > Show YouTube name and icon). -->
-    <string name="mobile_launcher_camouflage_label" translatable="false">YouTube</string>
+    <!-- Inconspicuous-mode launcher label (Settings > General > Inconspicuous mode). -->
+    <string name="mobile_launcher_inconspicuous_label" translatable="false">YouTube</string>
     <string name="mobile_player_back">Back</string>
     <string name="mobile_player_minimize">Minimize</string>
     <string name="mobile_player_play">Play</string>
@@ -38,6 +38,12 @@
     <string name="mobile_playlist_remove_watched_none">No watched videos in this playlist</string>
     <string name="mobile_playlist_remove_watched_done">Removed %1$d video(s)</string>
     <string name="mobile_playlist_remove">Remove</string>
+    <string name="mobile_playlist_download_title">Download playlist</string>
+    <string name="mobile_playlist_download_best">Best available</string>
+    <string name="mobile_playlist_download_preparing">Preparing playlist…</string>
+    <string name="mobile_playlist_download_started">Playlist added to downloads (%1$d)</string>
+    <string name="mobile_playlist_download_none">Nothing new to download</string>
+    <string name="mobile_playlist_download_failed">Couldn\'t load this playlist</string>
     <!-- Shown after Shuffle, because it also turns the player's repeat mode to shuffle -->
     <!-- Pinch-zoom hint chip, same copy as the YouTube app -->
     <string name="mobile_player_zoom_fill">Zoomed to fill</string>
@@ -132,6 +138,12 @@
     <string name="mobile_comments_delete_message">It will be removed for everyone.</string>
     <string name="mobile_comments_delete_cancel">Cancel</string>
     <string name="mobile_comments_deleted">Comment deleted</string>
+    <string name="mobile_comments_just_now">Just now</string>
+    <string name="mobile_queued_offline">Queued - will sync when online</string>
+    <string name="mobile_liked_offline">Liked - will sync when online</string>
+    <string name="mobile_like_removed_offline">Like removed - will sync when online</string>
+    <string name="mobile_disliked_offline">Disliked - will sync when online</string>
+    <string name="mobile_dislike_removed_offline">Dislike removed - will sync when online</string>
     <string name="mobile_comments_delete_failed">Couldn\'t delete the comment</string>
     <plurals name="mobile_comments_replies">
         <item quantity="one">%1$d reply</item>
@@ -418,6 +430,7 @@
     <string name="mobile_download_error_link">Download link expired. Tap to retry.</string>
     <string name="mobile_download_done_title">Download complete</string>
     <string name="mobile_download_play">Play</string>
+    <string name="mobile_download_play_partial">Play downloaded part</string>
     <string name="mobile_download_retry">Retry download</string>
     <string name="mobile_download_cancel">Cancel download</string>
     <string name="mobile_download_delete">Delete download</string>
@@ -513,4 +526,32 @@
     <string name="mobile_download_refreshing_details">Refreshing details…</string>
     <string name="mobile_download_details_refreshed">Details updated</string>
     <string name="mobile_download_details_refresh_failed">Couldn\'t update details</string>
+
+    <!-- Channel header: subscriber count and latest upload, separated by a bullet. -->
+    <string name="mobile_channel_last_upload">last upload %1$s</string>
+    <string name="mobile_channel_time_just_now">just now</string>
+    <plurals name="mobile_channel_minutes_ago">
+        <item quantity="one">%1$d minute ago</item>
+        <item quantity="other">%1$d minutes ago</item>
+    </plurals>
+    <plurals name="mobile_channel_hours_ago">
+        <item quantity="one">%1$d hour ago</item>
+        <item quantity="other">%1$d hours ago</item>
+    </plurals>
+    <plurals name="mobile_channel_days_ago">
+        <item quantity="one">%1$d day ago</item>
+        <item quantity="other">%1$d days ago</item>
+    </plurals>
+    <plurals name="mobile_channel_weeks_ago">
+        <item quantity="one">%1$d week ago</item>
+        <item quantity="other">%1$d weeks ago</item>
+    </plurals>
+    <plurals name="mobile_channel_months_ago">
+        <item quantity="one">%1$d month ago</item>
+        <item quantity="other">%1$d months ago</item>
+    </plurals>
+    <plurals name="mobile_channel_years_ago">
+        <item quantity="one">%1$d year ago</item>
+        <item quantity="other">%1$d years ago</item>
+    </plurals>
 </resources>

@@ -24,6 +24,9 @@ public final class DownloadItem {
     public static final int STATE_DONE = 3;
     public static final int STATE_FAILED = 4;
 
+    /** No deferred (playlist) quality profile: {@link #videoItag}/{@link #audioItag} are fixed. */
+    public static final int PREFERRED_UNSET = -1;
+
     public final String id;
     public final String videoId;
     public final String title;
@@ -31,9 +34,16 @@ public final class DownloadItem {
     @Nullable public final String thumbUrl;
     /** {@link DownloadOption#KIND_VIDEO} or {@link DownloadOption#KIND_AUDIO}. */
     public final int kind;
-    @Nullable public final String qualityLabel;
-    @Nullable public final String videoItag;
-    @Nullable public final String audioItag;
+    /**
+     * Playlist downloads resolve their format per video when the job starts: 0 = best available
+     * (audio-only for {@link DownloadOption#KIND_AUDIO}), &gt;0 = the highest rung at or below this
+     * height, falling back to the smallest rung above it. {@link #PREFERRED_UNSET} means the itags
+     * were picked up front.
+     */
+    public final int preferredHeight;
+    @Nullable public volatile String qualityLabel;
+    @Nullable public volatile String videoItag;
+    @Nullable public volatile String audioItag;
     /**
      * Which language variant of {@link #audioItag} was picked ({@link DownloadOptions#audioTrackKey}):
      * every dub shares the itag, so a re-resolve must match this too, and a kept audio part is
@@ -68,12 +78,22 @@ public final class DownloadItem {
                         @Nullable String thumbUrl, int kind, @Nullable String qualityLabel,
                         @Nullable String videoItag, @Nullable String audioItag, long createdAt,
                         @Nullable List<DownloadSubtitle> subtitles) {
+        this(id, videoId, title, author, thumbUrl, kind, PREFERRED_UNSET, qualityLabel,
+                videoItag, audioItag, createdAt, subtitles);
+    }
+
+    public DownloadItem(String id, String videoId, String title, @Nullable String author,
+                        @Nullable String thumbUrl, int kind, int preferredHeight,
+                        @Nullable String qualityLabel, @Nullable String videoItag,
+                        @Nullable String audioItag, long createdAt,
+                        @Nullable List<DownloadSubtitle> subtitles) {
         this.id = id;
         this.videoId = videoId;
         this.title = title;
         this.author = author;
         this.thumbUrl = thumbUrl;
         this.kind = kind;
+        this.preferredHeight = preferredHeight;
         this.qualityLabel = qualityLabel;
         this.videoItag = videoItag;
         this.audioItag = audioItag;
@@ -90,7 +110,7 @@ public final class DownloadItem {
                                       @Nullable String thumbUrl, DownloadOption option,
                                       @Nullable List<DownloadSubtitle> subtitles) {
         DownloadItem item = new DownloadItem(UUID.randomUUID().toString(), videoId, title, author, thumbUrl,
-                option.kind, option.qualityLabel,
+                option.kind, PREFERRED_UNSET, option.qualityLabel,
                 option.video != null ? option.video.getITag() : null,
                 option.audio != null ? option.audio.getITag() : null,
                 System.currentTimeMillis(), subtitles);
@@ -101,6 +121,17 @@ public final class DownloadItem {
         item.audioLength = DownloadOptions.lengthOf(option.audio);
         item.bytesTotal = option.totalBytes;
         return item;
+    }
+
+    /** A playlist entry whose exact itags are picked when the job resolves its format info. */
+    public static DownloadItem createDeferred(String videoId, String title, @Nullable String author,
+                                              @Nullable String thumbUrl, int kind, int preferredHeight) {
+        return new DownloadItem(UUID.randomUUID().toString(), videoId, title, author, thumbUrl,
+                kind, preferredHeight, null, null, null, System.currentTimeMillis(), null);
+    }
+
+    public boolean needsDeferredResolve() {
+        return videoItag == null && audioItag == null && preferredHeight >= 0;
     }
 
     public boolean isAudioOnly() {
@@ -136,6 +167,7 @@ public final class DownloadItem {
         json.putOpt("author", author);
         json.putOpt("thumbUrl", thumbUrl);
         json.put("kind", kind);
+        json.put("preferredHeight", preferredHeight);
         json.putOpt("qualityLabel", qualityLabel);
         json.putOpt("videoItag", videoItag);
         json.putOpt("audioItag", audioItag);
@@ -162,6 +194,7 @@ public final class DownloadItem {
         DownloadItem item = new DownloadItem(
                 json.getString("id"), json.getString("videoId"), json.optString("title", ""),
                 optString(json, "author"), optString(json, "thumbUrl"), json.optInt("kind", DownloadOption.KIND_VIDEO),
+                json.optInt("preferredHeight", PREFERRED_UNSET),
                 optString(json, "qualityLabel"), optString(json, "videoItag"), optString(json, "audioItag"),
                 json.optLong("createdAt", 0), null);
         item.audioTrack = optString(json, "audioTrack");

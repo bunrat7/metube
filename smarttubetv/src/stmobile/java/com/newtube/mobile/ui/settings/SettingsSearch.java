@@ -18,6 +18,7 @@ import com.liskovsoft.smartyoutubetv2.common.app.presenters.service.SidebarServi
 import com.liskovsoft.smartyoutubetv2.common.app.presenters.settings.LanguageSettingsPresenter;
 import com.liskovsoft.smartyoutubetv2.common.misc.AppDataSourceManager;
 import com.liskovsoft.smartyoutubetv2.common.misc.MediaServiceManager;
+import com.liskovsoft.smartyoutubetv2.common.prefs.BlockedChannelData;
 import com.liskovsoft.smartyoutubetv2.common.prefs.DeArrowData;
 import com.liskovsoft.smartyoutubetv2.common.prefs.GeneralData;
 import com.liskovsoft.smartyoutubetv2.common.prefs.MainUIData;
@@ -28,6 +29,7 @@ import com.liskovsoft.smartyoutubetv2.common.prefs.SearchData;
 import com.liskovsoft.smartyoutubetv2.common.prefs.SponsorBlockData;
 import com.liskovsoft.smartyoutubetv2.tv.R;
 import com.liskovsoft.youtubeapi.service.internal.MediaServiceData;
+import com.newtube.mobile.prefs.MeTubePrefs;
 
 import java.text.Normalizer;
 import java.util.ArrayDeque;
@@ -75,6 +77,7 @@ final class SettingsSearch {
             {R.string.mobile_settings_interface_size, R.string.mobile_settings_search_kw_interface_size},
             {R.string.mobile_settings_tabs, R.string.mobile_settings_search_kw_tabs},
             {R.string.mobile_settings_hidden, R.string.mobile_settings_search_kw_hidden},
+            {R.string.mobile_settings_blocklist, R.string.mobile_settings_search_kw_blocklist},
             {R.string.mobile_settings_video_menu, R.string.mobile_settings_search_kw_video_menu},
             {R.string.mobile_settings_channels_order, R.string.mobile_settings_search_kw_channels_order},
             {R.string.mobile_settings_watch_history, R.string.mobile_settings_search_kw_watch_history},
@@ -212,6 +215,8 @@ final class SettingsSearch {
         SponsorBlockData.instance(context);
         DeArrowData.instance(context);
         NetworkData.instance(context);
+        BlockedChannelData.instance(context);
+        MeTubePrefs.instance(context);
         SidebarService.instance(context);
         LanguageSettingsPresenter.instance(context);
         AppDataSourceManager.instance();

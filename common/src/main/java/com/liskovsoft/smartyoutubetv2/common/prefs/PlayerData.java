@@ -101,6 +101,7 @@ public class PlayerData extends DataChangeBase implements PlayerConstants, Profi
      * "pause this long after a video opens" timer).
      */
     private long mSleepTimerEndMs;
+    private long mSleepTimerDurationMs;
     private boolean mSleepTimerAtVideoEnd;
     private boolean mIsQualityInfoEnabled;
     private boolean mIsSpeedPerVideoEnabled;
@@ -774,7 +775,8 @@ public class PlayerData extends DataChangeBase implements PlayerConstants, Profi
     /** Starts a live timer that pauses playback after {@code minutes}; 0 cancels it. */
     public void startSleepTimer(int minutes) {
         mSleepTimerAtVideoEnd = false;
-        mSleepTimerEndMs = minutes > 0 ? System.currentTimeMillis() + minutes * 60_000L : 0;
+        mSleepTimerDurationMs = minutes > 0 ? minutes * 60_000L : 0;
+        mSleepTimerEndMs = minutes > 0 ? System.currentTimeMillis() + mSleepTimerDurationMs : 0;
     }
 
     /** Pauses when the current video ends instead of after a duration. */
@@ -782,6 +784,7 @@ public class PlayerData extends DataChangeBase implements PlayerConstants, Profi
         mSleepTimerAtVideoEnd = atEnd;
         if (atEnd) {
             mSleepTimerEndMs = 0;
+            mSleepTimerDurationMs = 0;
         }
     }
 
@@ -791,7 +794,13 @@ public class PlayerData extends DataChangeBase implements PlayerConstants, Profi
 
     public void cancelSleepTimer() {
         mSleepTimerEndMs = 0;
+        mSleepTimerDurationMs = 0;
         mSleepTimerAtVideoEnd = false;
+    }
+
+    /** The total duration of the live timer, used by the draining progress bar. */
+    public long getSleepTimerDurationMs() {
+        return mSleepTimerEndMs > 0 ? mSleepTimerDurationMs : 0;
     }
 
     public boolean isSleepTimerActive() {
@@ -993,7 +1002,7 @@ public class PlayerData extends DataChangeBase implements PlayerConstants, Profi
         mLastSpeed = Helpers.parseFloat(split, 48, 1.0f);
         mRotationAngle = Helpers.parseInt(split, 49, 0);
         mZoomPercents = Helpers.parseInt(split, 50, -1);
-        mPlaybackMode = Helpers.parseInt(split, 51, PlayerConstants.PLAYBACK_MODE_ALL);
+        mPlaybackMode = Helpers.parseInt(split, 51, PlayerConstants.PLAYBACK_MODE_PAUSE);
         mAudioLanguage = Helpers.parseStr(split, 52, LocaleUtility.getCurrentLanguage(mPrefs.getContext()));
         mSubtitleLanguage = Helpers.parseStr(split, 53, LocaleUtility.getCurrentLanguage(mPrefs.getContext()));
         mEnabledSubtitlesPerChannel = Helpers.parseStrList(split, 54);

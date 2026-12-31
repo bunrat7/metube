@@ -38,13 +38,13 @@ public final class MobileSnackbar {
     private static final long PENDING_MAX_AGE_MS = 3_000;
     private static final long FALLBACK_TOAST_MS = 1_500;
     /** Long enough to read and reach the action (Material: 4-10 s for a snackbar with an action). */
-    private static final int ACTION_DURATION_MS = 4_000;
-    private static final int PLAIN_DURATION_MS = 2_750;
+    private static final int ACTION_DURATION_MS = 2_200;
+    private static final int PLAIN_DURATION_MS = 1_500;
     /**
      * A notice the person didn't just cause with a tap (an update finished downloading, the app was
-     * updated): they may be looking elsewhere, so it stays longer (Material: up to 10 s).
+     * updated): they may be looking elsewhere, so it stays a little longer than a confirmation.
      */
-    public static final int NOTICE_DURATION_MS = 8_000;
+    public static final int NOTICE_DURATION_MS = 4_000;
 
     private static boolean sInstalled;
     @Nullable private static WeakReference<Activity> sResumed;
@@ -176,6 +176,10 @@ public final class MobileSnackbar {
 
     public static void show(Context context, int textRes) {
         show(context, context.getString(textRes), null, null);
+    }
+
+    public static void show(Context context, CharSequence text) {
+        show(context, text, null, null);
     }
 
     public static void show(Context context, CharSequence text, @Nullable CharSequence action,

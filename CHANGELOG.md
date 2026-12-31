@@ -2,6 +2,96 @@
 
 All notable user-facing changes to NewTube, the phone app built on SmartTube.
 
+## 2.1.0 — 2026-12-31
+
+A large feedback update for MeTube: downloads that grow while you watch, whole
+playlists, offline activity that syncs back, a calmer player, cleaner settings
+and a long list of fixes.
+
+### New
+
+- **Play downloads while they download.** Videos now download progressively
+  from start to end, and a video that has started downloading (or failed
+  partway) can be played up to the downloaded point right away. Failed
+  downloads keep their parts for retrying or partial playback.
+- **Download whole playlists in order.** Playlist headers have a download
+  button with quality profiles (Best available, 1080p, 720p, 480p, 360p or
+  Audio only). Every missing video is resolved in playlist order and queued
+  in that order; finished and active items are skipped.
+- **Offline likes, dislikes and comments for signed-in users.** Ratings on
+  downloaded videos, and likes, replies, comment posting and comment deletion
+  work offline. Actions are queued and uploaded when the connection returns,
+  with Undo for queued changes. Downloaded videos also keep and show dislike
+  counts offline (Return YouTube Dislike data is saved when available).
+- **Privacy-friendly YouTube proxy.** An optional proxy fetches public YouTube
+  channel pages, banners and RSS feeds through a compatible front-end
+  (default: `inv.nadeko.net`), with an editable instance address. Blank or
+  invalid addresses reset to the default. Account pages, recommendations and
+  playback still use YouTube's API so your home feed keeps working.
+- **Real channel banners and upload dates.** Channel headers now fetch the
+  channel's real banner and latest upload time instead of reusing a video
+  thumbnail. The header shows the channel name, then subscriber count and
+  "last upload …" separated by `•`; Subscribe sits beside them when there is
+  room and moves to its own row otherwise. Millions are always shown with a
+  capital `M`.
+- **Combined Save menu.** "Add to watch later", "Add to a playlist" and "Add to
+  new playlist" are now one **Save to…** entry. Watch Later remains a separate
+  destination and is not listed as an ordinary playlist.
+- **Subtitle ordering and audio language.** Real subtitles always sort first
+  regardless of language, then your app language, then an optional list of
+  preferred subtitle languages. Online playback defaults to subtitles in the
+  app language. The player's settings include an audio language picker under
+  subtitle language.
+- **Player customisation.** The sleep timer is a white/light-grey slider with
+  a lighter value popup; once set it becomes a draining horizontal bar with
+  the time left centred above it. The subtitles button is 10% larger, the
+  sleep/subtitles/settings icons are centred in the order sleep, subtitles,
+  settings, and a draggable settings screen lets you reorder or hide the
+  top-right player icons (sleep, subtitles, Cast; settings stays visible).
+  Swipe-to-seek is gentler and side screen edges have a dead zone.
+- **Picture-in-Picture over Settings.** Start PiP and Settings opens alongside
+  it so the video keeps playing while you change options.
+- **Feed controls.** Hide, dim or keep watched videos on Home and
+  Subscriptions, and manage blocked channels and keywords from Settings.
+  Blocked channels can also be blocked from a video's ⋮ menu.
+- **Cleaner comment avatars.** Downloaded comments and avatar fallbacks use a
+  locally generated coloured gradient with the commenter's first letter
+  instead of downloading or reusing profile photos.
+- **Reorganised Settings.** Options are grouped into simpler sections, with
+  Quality, Captions, SponsorBlock and DeArrow under Playback; every setting is
+  still available and searchable. Backup now makes it clear it contains only
+  MeTube settings (no videos, files or account data) and local backup defaults
+  to off.
+- **Launcher icons.** The default MeTube launcher icon is the black-and-white
+  YouTube mark. The old "camouflage mode" is now "Inconspicuous mode" and
+  shows the real red YouTube icon and name on the home screen.
+
+### Defaults changed
+
+- Show dislike counts is on by default.
+- "Tell me about paid promotion" is on by default.
+- SponsorBlock skips only sponsors and unpaid/self-promotion by default;
+  other categories are set to "Ask me". All categories remain adjustable.
+- Pause video when finished is on by default.
+- Local backup is off by default.
+- Existing preference, backup and watch-report defaults are unchanged.
+
+### Fixed & improved
+
+- **Homepage refresh** now loads fresh content without wiping the feed or
+  flashing a skeleton.
+- **DeArrow titles stay consistent** on the watch page, and missing DeArrow
+  titles are fetched when a video opens.
+- **Watching screen title** is vertically centred with the top icons.
+- **Snackbars and notifications** stay up for a shorter time.
+- **Downloads and playback** are more efficient: playlist resolution indexes
+  the download registry once, deferred playlist items resolve their format at
+  job start, and partial playback cleans up files once the last player using
+  them lets go.
+- **General performance:** faster channel subscriber text normalisation,
+  cheaper subtitle sorting, lighter comment avatars and reduced allocations
+  in the player and lists.
+
 ## 2.0.0 — 2026-12-16 — MeTube fork edition
 
 First release of the bunrat7 fork: a guest profile, a beefier channel page,

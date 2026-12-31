@@ -42,6 +42,8 @@ import com.liskovsoft.smartyoutubetv2.common.utils.LoadFailure;
 import com.liskovsoft.smartyoutubetv2.tv.R;
 import com.liskovsoft.youtubeapi.service.YouTubeServiceManager;
 import com.liskovsoft.youtubeapi.service.YouTubeSignInService;
+import com.newtube.mobile.downloads.DownloadsBridge;
+import com.newtube.mobile.offline.OfflineActionQueue;
 import com.newtube.mobile.ui.common.MobileSnackbar;
 
 import java.util.ArrayList;
@@ -248,6 +250,8 @@ final class CommentsPanel implements CommentsAdapter.Listener, CommentsPanelLayo
     private String mMyHandle;
     @Nullable
     private String mMyPhoto;
+    @Nullable
+    private String mMyName;
     private boolean mSignedIn;
     /** Who is signed in, to tell their posts from another account's (see {@link #sPostedBy}). */
     @Nullable
@@ -558,8 +562,11 @@ final class CommentsPanel implements CommentsAdapter.Listener, CommentsPanelLayo
         mTop = new Feed("local", false);
         mTop.loaded = true;
         mTop.entries.addAll(toEntries(comments, false));
-        mListAdapter.setCompose(0);
-        mRepliesAdapter.setCompose(0);
+        // Signed-in people can still like/reply/post on a download: actions are queued offline
+        // and uploaded when a connection returns (OfflineActionQueue).
+        mListAdapter.setCompose(R.string.mobile_comments_add_hint);
+        mRepliesAdapter.setCompose(R.string.mobile_comments_reply_hint);
+        refreshAccount();
         updateCount();
         mSort.setVisibility(View.GONE);
         if (mLayout.isOpen()) {
@@ -1457,11 +1464,12 @@ final class CommentsPanel implements CommentsAdapter.Listener, CommentsPanelLayo
 
     @Override
     public void onLikeClicked(CommentsAdapter.Entry entry) {
-        // Stored comments have nothing to send to: the like is a local, visual toggle only.
         // MeTube(fork, issue #119): guest mode has no account; comment likes stay local and silent.
-        if (!mLocalOnly && !isGuestMode() && WatchActionFeedback.blockIfSignedOut(mActivity, R.string.mobile_comments_sign_in_to_like)) {
+        // Signed in on a download (or offline), the like is queued and uploaded on reconnection.
+        if (!isGuestMode() && WatchActionFeedback.blockIfSignedOut(mActivity, R.string.mobile_comments_sign_in_to_like)) {
             return;
         }
+        refreshAccount();
         // NEWTUBE(haptics): the like takes effect - the watch page's like clicks the same way.
         com.newtube.mobile.ui.common.Haptics.click(mActivity.getWindow().getDecorView());
         boolean liked = !entry.liked;
@@ -1476,8 +1484,15 @@ final class CommentsPanel implements CommentsAdapter.Listener, CommentsPanelLayo
         }
         notifyEntry(entry, CommentsAdapter.PAYLOAD_LIKE);
         String key = entry.item.getNestedCommentsKey();
-        if (!mLocalOnly && !isGuestMode() && key != null && mService != null) {
-            RxHelper.execute(mService.toggleLikeObserve(key));
+        if (!isGuestMode() && key != null) {
+            if (DownloadsBridge.isOnline(mActivity) && mService != null) {
+                // A downloaded video's stored comment still carries its real action key, so the
+                // like can go straight out when a connection is available.
+                RxHelper.execute(mService.toggleLikeObserve(key));
+            } else {
+                OfflineActionQueue.instance(mActivity).enqueueCommentLike(key);
+                MobileSnackbar.show(mActivity, R.string.mobile_queued_offline);
+            }
         }
     }
 
@@ -1578,6 +1593,10 @@ final class CommentsPanel implements CommentsAdapter.Listener, CommentsPanelLayo
             mListAdapter.setComposePhoto(photo);
             mRepliesAdapter.setComposePhoto(photo);
         }
+        String name = account != null ? account.getName() : null;
+        mMyName = name;
+        mListAdapter.setComposeName(name);
+        mRepliesAdapter.setComposeName(name);
         if (ownerChanged) {
             // Another account (or none): the ⋮ follows whose comments these are.
             mListAdapter.notifyItemRangeChanged(0, mListAdapter.getItemCount());
@@ -1661,8 +1680,11 @@ final class CommentsPanel implements CommentsAdapter.Listener, CommentsPanelLayo
         if (isGuestMode()) {
             return;
         }
-        if (mReleased || mService == null || mVideoId == null || mComposer != null || mPostRequest != null
+        if (mReleased || mVideoId == null || mComposer != null || mPostRequest != null
                 || !mLayout.isOpen() || parent != null && parent.item.getId() == null) {
+            return;
+        }
+        if (DownloadsBridge.isOnline(mActivity) && mService == null) {
             return;
         }
         refreshAccount();
@@ -1678,7 +1700,7 @@ final class CommentsPanel implements CommentsAdapter.Listener, CommentsPanelLayo
         String draft = mDrafts.get(draftKey());
         mComposer = new CommentComposer(mActivity, parent == null
                 ? R.string.mobile_comments_add_hint : R.string.mobile_comments_reply_hint,
-                draft != null ? draft : prefill, prefill, mMyPhoto, this);
+                draft != null ? draft : prefill, prefill, mMyPhoto, mMyName, this);
         mComposer.show();
     }
 
@@ -1710,7 +1732,7 @@ final class CommentsPanel implements CommentsAdapter.Listener, CommentsPanelLayo
 
     @Override
     public void onSend(CommentComposer composer, String text) {
-        if (composer != mComposer || mPostRequest != null || mService == null || mVideoId == null || mReleased) {
+        if (composer != mComposer || mPostRequest != null || mVideoId == null || mReleased) {
             return;
         }
         CommentsAdapter.Entry parent = mComposeParent;
@@ -1732,6 +1754,25 @@ final class CommentsPanel implements CommentsAdapter.Listener, CommentsPanelLayo
             return;
         }
         String accountKey = mAccountKey;
+        if (!DownloadsBridge.isOnline(mActivity)) {
+            // Offline: show the comment at once and upload it when a connection returns.
+            String localId = "local:" + java.util.UUID.randomUUID();
+            String author = !TextUtils.isEmpty(mMyName) ? mMyName
+                    : (mMyHandle != null ? "@" + mMyHandle : "");
+            CommentItem synthetic = new com.newtube.mobile.downloads.DownloadExtras.Comment(
+                    localId, author, text, mActivity.getString(R.string.mobile_comments_just_now),
+                    null, null, null, false, null);
+            composer.finish();
+            mDrafts.remove(key);
+            OfflineActionQueue.instance(mActivity).enqueueCommentCreate(localId, videoId,
+                    parent != null ? parent.item.getId() : null, text);
+            onPosted(parent, synthetic, accountKey);
+            MobileSnackbar.show(mActivity, R.string.mobile_queued_offline);
+            return;
+        }
+        if (mService == null) {
+            return;
+        }
         composer.setSending(true);
         Observable<CommentItem> post = parent == null
                 ? mService.createCommentObserve(videoId, text)
@@ -2049,7 +2090,19 @@ final class CommentsPanel implements CommentsAdapter.Listener, CommentsPanelLayo
 
     private void delete(CommentsAdapter.Entry entry, String videoId, String commentId, @Nullable String parentId,
                         int generation) {
-        if (mService == null || mDeleteRequest != null) {
+        if (mDeleteRequest != null) {
+            return;
+        }
+        if (commentId.startsWith("local:") || !DownloadsBridge.isOnline(mActivity)) {
+            // Never uploaded, or no connection right now: remove it locally and queue/cancel.
+            OfflineActionQueue.instance(mActivity).enqueueCommentDelete(videoId, commentId);
+            if (generation == mGeneration && !mReleased) {
+                removeComment(entry, commentId, parentId);
+                MobileSnackbar.show(mActivity, R.string.mobile_queued_offline);
+            }
+            return;
+        }
+        if (mService == null) {
             return;
         }
         mDeleteRequest = mService.deleteCommentObserve(videoId, commentId).subscribe(

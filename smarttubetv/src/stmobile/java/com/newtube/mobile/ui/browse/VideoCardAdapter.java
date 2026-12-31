@@ -21,6 +21,7 @@ import com.bumptech.glide.Glide;
 import com.bumptech.glide.load.DecodeFormat;
 import com.bumptech.glide.load.engine.DiskCacheStrategy;
 import com.newtube.mobile.ui.common.ChannelAvatars;
+import com.newtube.mobile.ui.common.ContentFilter;
 import com.newtube.mobile.ui.playback.PlayerTransitionBridge;
 import com.liskovsoft.smartyoutubetv2.common.app.models.data.Video;
 import com.liskovsoft.smartyoutubetv2.common.prefs.MainUIData;
@@ -56,6 +57,8 @@ public class VideoCardAdapter extends ListAdapter<Video, RecyclerView.ViewHolder
     private final OnVideoLongClickListener mLongClickListener;
     /** NEWTUBE(feed-avatars): set = cards show their channel's avatar, and tapping it calls this. */
     private OnVideoClickListener mChannelClickListener;
+    /** NEWTUBE(fork): dim cards whose video is already watched (Home / Subscriptions Dim mode). */
+    private boolean mDimWatched;
     /** Held here; ChannelAvatars holds it weakly, so it goes away with this adapter. */
     private final ChannelAvatars.Listener mAvatarListener = this::onAvatarsChanged;
 
@@ -111,6 +114,20 @@ public class VideoCardAdapter extends ListAdapter<Video, RecyclerView.ViewHolder
         }
     }
 
+    /**
+     * NEWTUBE(fork): when true, cards of watched videos render dimmed. Turning it on/off refreshes
+     * the cards currently bound through the partial-rebind payload (no thumbnail reload).
+     */
+    public void setDimWatched(boolean dim) {
+        if (mDimWatched == dim) {
+            return;
+        }
+        mDimWatched = dim;
+        if (getItemCount() > 0) {
+            notifyItemRangeChanged(0, getItemCount(), PAYLOAD_SYNC);
+        }
+    }
+
     private void onAvatarsChanged(java.util.Set<String> ids) {
         if (mChannelClickListener == null) {
             return;
@@ -149,8 +166,10 @@ public class VideoCardAdapter extends ListAdapter<Video, RecyclerView.ViewHolder
         if (holder instanceof ChannelViewHolder) {
             ((ChannelViewHolder) holder).bind(getItem(position), mLongClickListener);
         } else {
-            ((VideoViewHolder) holder).bind(getItem(position), mLongClickListener);
-            ((VideoViewHolder) holder).bindChannelAvatar(mChannelClickListener);
+            VideoViewHolder card = (VideoViewHolder) holder;
+            card.mDimWatched = mDimWatched;
+            card.bind(getItem(position), mLongClickListener);
+            card.bindChannelAvatar(mChannelClickListener);
         }
     }
 
@@ -202,6 +221,7 @@ public class VideoCardAdapter extends ListAdapter<Video, RecyclerView.ViewHolder
         if (!payloads.isEmpty() && holder instanceof VideoViewHolder) {
             VideoViewHolder card = (VideoViewHolder) holder;
             if (payloads.contains(PAYLOAD_SYNC)) {
+                card.mDimWatched = mDimWatched;
                 card.bindPartial(getItem(position));
             }
             // A sync can also bring the card its channel (Video.sync after playback).
@@ -227,6 +247,8 @@ public class VideoCardAdapter extends ListAdapter<Video, RecyclerView.ViewHolder
         private Video mVideo;
         private String mBoundThumbUrl;
         private String mBoundAvatarUrl;
+        /** NEWTUBE(fork): dim watched cards (set by the adapter before a full/partial bind). */
+        boolean mDimWatched;
 
         public VideoViewHolder(@NonNull View itemView, OnVideoClickListener clickListener) {
             super(itemView);
@@ -284,6 +306,7 @@ public class VideoCardAdapter extends ListAdapter<Video, RecyclerView.ViewHolder
             bindBadge(context, video);
             bindProgress(video);
             bindReadiness(video);
+            applyWatchedDim(video);
             bindThumbnail(context, video);
         }
 
@@ -304,6 +327,7 @@ public class VideoCardAdapter extends ListAdapter<Video, RecyclerView.ViewHolder
             bindBadge(context, video);
             bindProgress(video);
             bindReadiness(video);
+            applyWatchedDim(video);
 
             String thumbnailUrl = thumbnailUrl(context, video);
             if (thumbnailUrl == null ? mBoundThumbUrl != null : !thumbnailUrl.equals(mBoundThumbUrl)) {
@@ -340,6 +364,12 @@ public class VideoCardAdapter extends ListAdapter<Video, RecyclerView.ViewHolder
          */
         private void bindReadiness(Video video) {
             mThumbnail.setAlpha(video.isPendingDownload() ? 0.4f : 1f);
+        }
+
+        /** NEWTUBE(fork): whole-card opacity; kept off the thumbnail so readiness alpha survives. */
+        private void applyWatchedDim(Video video) {
+            itemView.setAlpha(mDimWatched && ContentFilter.isWatched(video)
+                    ? ContentFilter.WATCHED_DIM_ALPHA : 1f);
         }
 
         private void bindProgress(Video video) {

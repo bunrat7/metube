@@ -38,6 +38,7 @@ import androidx.recyclerview.widget.RecyclerView;
 import com.bumptech.glide.Glide;
 import com.liskovsoft.mediaserviceinterfaces.data.CommentItem;
 import com.liskovsoft.smartyoutubetv2.tv.R;
+import com.newtube.mobile.ui.common.CommentAvatarDrawable;
 import com.newtube.mobile.ui.common.MetaSeparator;
 
 import java.util.ArrayList;
@@ -164,6 +165,8 @@ final class CommentsAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder
     private int mComposeHint;
     @Nullable
     private String mComposePhoto;
+    @Nullable
+    private String mComposeName;
 
     CommentsAdapter(Listener listener) {
         mListener = listener;
@@ -248,6 +251,16 @@ final class CommentsAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder
     void setComposePhoto(@Nullable String photo) {
         if (!Objects.equals(mComposePhoto, photo)) {
             mComposePhoto = photo;
+            if (mComposeHint != 0) {
+                notifyItemChanged(headerCount() - 1);
+            }
+        }
+    }
+
+    /** The signed-in person's name, used for the generated letter avatar when no photo exists. */
+    void setComposeName(@Nullable String name) {
+        if (!Objects.equals(mComposeName, name)) {
+            mComposeName = name;
             if (mComposeHint != 0) {
                 notifyItemChanged(headerCount() - 1);
             }
@@ -425,7 +438,7 @@ final class CommentsAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder
                 comment.bind(entry, mCreatorHandle);
             }
         } else if (holder instanceof ComposeVH) {
-            ((ComposeVH) holder).bind(mComposeHint, mComposePhoto);
+            ((ComposeVH) holder).bind(mComposeHint, mComposePhoto, mComposeName);
         } else if (getItemViewType(position) == TYPE_LABEL) {
             ((TextView) holder.itemView).setText(mParentLabel);
         } else if (getItemViewType(position) == TYPE_RETRY) {
@@ -468,28 +481,33 @@ final class CommentsAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder
             mAvatarPx = itemView.getResources().getDimensionPixelSize(R.dimen.mobile_comment_avatar);
         }
 
-        void bind(int hint, @Nullable String photo) {
+        void bind(int hint, @Nullable String photo, @Nullable String name) {
             if (hint != 0) {
                 mField.setText(hint);
             }
-            loadAvatar(mAvatar, photo, mAvatarPx);
+            loadAvatar(mAvatar, photo, name, mAvatarPx);
         }
     }
 
-    /** A round avatar near its drawn size, or the placeholder. */
-    static void loadAvatar(ImageView view, @Nullable String url, int sizePx) {
+    /**
+     * A round avatar near its drawn size. Missing photos (and downloads, which never store one)
+     * get a deterministic gradient circle with the commenter's initial instead of the old grey
+     * placeholder. Online photos are still loaded by Glide, with the same generated avatar as the
+     * placeholder/error so a failed request never flashes a generic figure.
+     */
+    static void loadAvatar(ImageView view, @Nullable String url, @Nullable String name, int sizePx) {
         Context context = view.getContext();
         if (TextUtils.isEmpty(url)) {
             Glide.with(context).clear(view);
-            view.setImageResource(R.drawable.ic_watch_channel_placeholder);
+            view.setImageDrawable(new CommentAvatarDrawable(name, sizePx));
             return;
         }
         Glide.with(context)
                 .load(url)
                 .override(sizePx)
                 .circleCrop()
-                .placeholder(R.drawable.ic_watch_channel_placeholder)
-                .error(R.drawable.ic_watch_channel_placeholder)
+                .placeholder(new CommentAvatarDrawable(name, sizePx))
+                .error(new CommentAvatarDrawable(name, sizePx))
                 .into(view);
     }
 
@@ -628,7 +646,7 @@ final class CommentsAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder
             }
             mMore.setVisibility(mListener.isOwnComment(entry) ? View.VISIBLE : View.GONE);
 
-            loadAvatar(mAvatar, avatarUrl(item.getAuthorPhoto()), mAvatarPx);
+            loadAvatar(mAvatar, avatarUrl(item.getAuthorPhoto()), item.getAuthorName(), mAvatarPx);
         }
 
         /** Like state; {@code animate} = the person just tapped it (pop the thumb, roll the count). */

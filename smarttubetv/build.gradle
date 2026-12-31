@@ -313,9 +313,9 @@ android {
             // NewTube versions independently of upstream SmartTube (defaultConfig carries the
             // fork-point 31.97/2387). versionCode starts at 10000 - above upstream's code so
             // existing test installs upgrade in place - and encodes the version:
-            // 1.0.0 -> 10000, 1.0.1 -> 10001, 1.1.0 -> 10100, 2.0.0 -> 20000.
-            versionCode 20000
-            versionName "2.0.0"
+            // 1.0.0 -> 10000, 1.0.1 -> 10001, 1.1.0 -> 10100, 2.0.0 -> 20000, 2.1.0 -> 20100.
+            versionCode 20100
+            versionName "2.1.0"
         }
     }
 }

@@ -74,17 +74,50 @@
         <item quantity="other">%d tipos de vídeo ocultos</item>
     </plurals>
     <string name="mobile_settings_hidden_watched">Vídeos vistos</string>
-    <string name="mobile_settings_hidden_watched_home">Ocultar vídeos vistos en Inicio</string>
-    <string name="mobile_settings_hidden_watched_subscriptions">Ocultar vídeos vistos en Suscripciones</string>
+    <string name="mobile_settings_hidden_watched_home">Vídeos vistos en Inicio</string>
+    <string name="mobile_settings_hidden_watched_subscriptions">Vídeos vistos en Suscripciones</string>
+    <string name="mobile_settings_watched_off">Desactivado</string>
+    <string name="mobile_settings_watched_off_desc">Muestra los vídeos vistos como siempre</string>
+    <string name="mobile_settings_watched_dim">Atenuado</string>
+    <string name="mobile_settings_watched_dim_desc">Atenúa los vídeos vistos para que destaquen menos</string>
+    <string name="mobile_settings_watched_hide">Ocultar</string>
+    <string name="mobile_settings_watched_hide_desc">Quita los vídeos vistos del feed</string>
     <string name="mobile_settings_hidden_watched_later">Quitar de Ver más tarde los vídeos vistos</string>
     <string name="mobile_settings_hidden_watched_later_summary">Saca un vídeo de tu lista Ver más tarde cuando lo terminas</string>
-    <string name="mobile_settings_hidden_watched_note">Usa tu historial de YouTube, así que necesita que hayas iniciado sesión.</string>
+    <string name="mobile_settings_hidden_watched_note">Atenuado difumina los vídeos que ya has visto; Ocultar los quita y carga más en su lugar. Usa tu historial de YouTube, así que necesita que hayas iniciado sesión.</string>
     <string name="mobile_settings_hidden_upcoming">Próximos estrenos y directos</string>
     <string name="mobile_settings_hidden_upcoming_home">Ocultar en Inicio</string>
     <string name="mobile_settings_hidden_upcoming_subscriptions">Ocultar en Suscripciones</string>
     <string name="mobile_settings_hidden_upcoming_channels">Ocultar en las páginas de canal</string>
     <string name="mobile_settings_hidden_live">Directos</string>
     <string name="mobile_settings_hidden_live_subscriptions">Ocultar directos en Suscripciones</string>
+    <string name="mobile_settings_blocklist">Canales y palabras clave bloqueados</string>
+    <string name="mobile_settings_blocklist_none">Nada bloqueado</string>
+    <plurals name="mobile_settings_blocklist_channels_count">
+        <item quantity="one">%d canal bloqueado</item>
+        <item quantity="other">%d canales bloqueados</item>
+    </plurals>
+    <plurals name="mobile_settings_blocklist_keywords_count">
+        <item quantity="one">%d palabra clave bloqueada</item>
+        <item quantity="other">%d palabras clave bloqueadas</item>
+    </plurals>
+    <string name="mobile_settings_blocklist_note">Se ocultan los vídeos de estos canales y los que llevan estas palabras en el título en Inicio, Suscripciones y en la búsqueda. También puedes bloquear un canal desde el menú ⋮ de un vídeo.</string>
+    <string name="mobile_settings_blocklist_channels">Canales bloqueados</string>
+    <string name="mobile_settings_blocklist_channels_none">Ningún canal bloqueado</string>
+    <string name="mobile_settings_blocklist_keywords">Palabras clave bloqueadas</string>
+    <string name="mobile_settings_blocklist_keywords_none">Ninguna palabra clave bloqueada</string>
+    <string name="mobile_settings_blocklist_add_channel">Bloquear un canal</string>
+    <string name="mobile_settings_blocklist_add_keyword">Bloquear una palabra clave</string>
+    <string name="mobile_settings_blocklist_channel_hint">Nombre o ID del canal</string>
+    <string name="mobile_settings_blocklist_channel_help">Escribe el nombre del canal tal como aparece en sus vídeos o su ID UC…</string>
+    <string name="mobile_settings_blocklist_keyword_hint">Palabra o frase</string>
+    <string name="mobile_settings_blocklist_keyword_help">Oculta cualquier vídeo cuyo título lo contenga, sin distinguir mayúsculas ni acentos.</string>
+    <string name="mobile_settings_blocklist_add">Añadir</string>
+    <string name="mobile_settings_blocklist_remove">Quitar</string>
+    <string name="mobile_settings_blocklist_remove_channel_title">¿Desbloquear el canal?</string>
+    <string name="mobile_settings_blocklist_remove_channel_body">Los vídeos de %1$s volverán a aparecer.</string>
+    <string name="mobile_settings_blocklist_remove_keyword_title">¿Quitar la palabra clave?</string>
+    <string name="mobile_settings_blocklist_remove_keyword_body">Los vídeos con «%1$s» en el título volverán a aparecer.</string>
     <string name="mobile_settings_video_menu">Menú de vídeo</string>
     <string name="mobile_settings_video_menu_summary">Elige qué ofrece el menú ⋮</string>
     <string name="mobile_settings_video_menu_note">Lo que ofrece el menú ⋮ de un vídeo y el menú que sale al mantener pulsada una pestaña. Cada opción solo aparece donde tiene sentido.</string>
@@ -211,6 +244,12 @@
     <string name="mobile_settings_caption_position">Distancia desde abajo</string>
     <string name="mobile_settings_caption_per_channel">Recordar los subtítulos por canal</string>
     <string name="mobile_settings_caption_per_channel_summary">Los subtítulos que actives vuelven solo en ese canal. Desactivado: tu último idioma de subtítulos te sigue a todos los vídeos</string>
+    <string name="mobile_settings_caption_prefer_other">Preferir otros idiomas de subtítulos</string>
+    <string name="mobile_settings_caption_prefer_other_summary">Después del idioma de la app, pon primero los idiomas que elijas</string>
+    <string name="mobile_settings_caption_other_languages">Idiomas de subtítulos preferidos</string>
+    <string name="mobile_settings_caption_other_languages_none">Ninguno</string>
+    <string name="mobile_settings_caption_other_languages_clear">Borrar</string>
+    <string name="mobile_settings_caption_order_note">Los subtítulos reales siempre van primero, sea cual sea el idioma. Dentro de cada grupo va primero el idioma de la app y después los idiomas que elijas aquí.</string>
     <string name="mobile_settings_caption_system">Ajustes de subtítulos de Android</string>
     <string name="mobile_settings_caption_system_summary">Los usa el estilo Sistema</string>
     <string name="mobile_settings_captions_note">Activa los subtítulos o elige su idioma con el botón CC del reproductor.</string>
@@ -284,6 +323,27 @@
     <string name="mobile_settings_multi_profiles_summary">Cada cuenta guarda los suyos, empezando por los predeterminados</string>
     <string name="mobile_settings_legacy_feeds">Feeds antiguos</string>
     <string name="mobile_settings_legacy_feeds_summary">Carga Suscripciones, canales y listas como la app de YouTube para TV. Pruébalo si salen vacíos</string>
+
+    <!-- Player top-right icons editor -->
+    <!-- Proxy de YouTube respetuoso con la privacidad -->
+    <string name="mobile_settings_privacy_proxy">Proxy de YouTube respetuoso con la privacidad</string>
+    <string name="mobile_settings_privacy_proxy_summary">Carga las páginas de canales y los feeds a través de una instancia de YouTube en lugar de YouTube directamente</string>
+    <string name="mobile_settings_privacy_proxy_url">Instancia del proxy</string>
+    <string name="mobile_settings_privacy_proxy_url_hint">Dirección de la instancia</string>
+    <string name="mobile_settings_privacy_proxy_url_help">Por ejemplo https://inv.nadeko.net. Una dirección vacía o no válida vuelve a la instancia predeterminada de confianza. Tu cuenta, recomendaciones y reproducción siguen usando la API de YouTube para que el inicio siga funcionando.</string>
+    <string name="mobile_settings_privacy_proxy_save">Guardar</string>
+    <string name="mobile_settings_privacy_proxy_note">Si está activado, las páginas públicas de canales, los banners y los feeds RSS pasan por esta instancia. Desactivado, MeTube se conecta directamente a YouTube.</string>
+
+    <!-- Player top-right icons editor -->
+    <string name="mobile_settings_player_top_icons">Iconos superiores del reproductor</string>
+    <string name="mobile_settings_player_top_icons_summary">Elige y reordena los iconos de la parte superior derecha del reproductor</string>
+    <string name="mobile_settings_player_top_icons_hint">Arrastra los iconos para cambiar su orden en el reproductor. Usa los interruptores para mostrarlos u ocultarlos.</string>
+    <string name="mobile_settings_player_top_icons_drag">Arrastra para reordenar</string>
+    <string name="mobile_settings_player_top_icons_always">Ajustes (siempre visibles)</string>
+    <string name="mobile_settings_player_top_icons_reset">Restablecer</string>
+    <string name="mobile_settings_player_top_icons_sleep_short">Dormir</string>
+    <string name="mobile_settings_player_top_icons_cast_short">Emitir</string>
+    <string name="mobile_settings_player_top_icons_gear_short">Ajustes</string>
 
     <!-- About -->
     <string name="mobile_settings_version">Versión</string>

@@ -33,6 +33,7 @@ import com.liskovsoft.youtubeapi.service.internal.MediaServiceData;
 import com.newtube.mobile.player.SabrSourcePreference;
 import com.newtube.mobile.ui.playback.PlayerGesturePrefs;
 import com.newtube.mobile.ui.common.MobileSnackbar;
+import com.newtube.mobile.ui.common.SubtitlePriority;
 
 import java.util.ArrayList;
 import java.util.Collections;
@@ -61,6 +62,19 @@ final class PlayerPages {
         PlayerData playerData = PlayerData.instance(context);
         PlayerTweaksData tweaks = PlayerTweaksData.instance(context);
         GeneralData generalData = GeneralData.instance(context);
+
+        // NEWTUBE(settings): quality, captions and the two enhancement providers live under
+        // Playback instead of crowding the top level; every option stays reachable here and in
+        // Settings search.
+        rows.add(SettingsRow.page(context.getString(R.string.mobile_settings_quality),
+                () -> qualitySummary(context), SettingsPages.QUALITY));
+        rows.add(SettingsRow.page(context.getString(R.string.mobile_settings_captions),
+                () -> context.getString(R.string.mobile_settings_captions_summary), SettingsPages.CAPTIONS));
+        rows.add(SettingsRow.page(context.getString(R.string.content_block_provider),
+                () -> sponsorBlockSummary(context), SettingsPages.SPONSORBLOCK));
+        rows.add(SettingsRow.page(context.getString(R.string.dearrow_provider),
+                () -> deArrowSummary(context), SettingsPages.DEARROW));
+        rows.add(SettingsRow.divider());
 
         rows.add(SettingsRow.<Integer>choice(context.getString(R.string.mobile_settings_video_ends))
                 .option(context.getString(R.string.mobile_settings_video_ends_next), PlayerConstants.PLAYBACK_MODE_ALL)
@@ -450,6 +464,18 @@ final class PlayerPages {
                 context.getString(R.string.mobile_settings_captions_reorg_summary),
                 captionPrefs::isCaptionsMenuReorganized, captionPrefs::setCaptionsMenuReorganized));
 
+        // MeTube(v2.1): real subtitles sort first regardless of language; the app language comes
+        // first within a group, then these optional additional languages.
+        rows.add(SettingsRow.toggle(context.getString(R.string.mobile_settings_caption_prefer_other),
+                context.getString(R.string.mobile_settings_caption_prefer_other_summary),
+                captionPrefs::isSubtitlePrioritizeOtherLanguagesEnabled,
+                captionPrefs::setSubtitlePrioritizeOtherLanguagesEnabled));
+        rows.add(SettingsRow.action(0, context.getString(R.string.mobile_settings_caption_other_languages),
+                () -> preferredSubtitleLanguagesSummary(context),
+                PlayerPages::showPreferredSubtitleLanguagesDialog)
+                .enabledWhen(captionPrefs::isSubtitlePrioritizeOtherLanguagesEnabled));
+        rows.add(SettingsRow.note(context.getString(R.string.mobile_settings_caption_order_note)));
+
         rows.add(SettingsRow.action(context.getString(R.string.mobile_settings_caption_system),
                 context.getString(R.string.mobile_settings_caption_system_summary),
                 page -> {
@@ -463,6 +489,65 @@ final class PlayerPages {
         rows.add(SettingsRow.note(context.getString(R.string.mobile_settings_captions_note)));
 
         return new SettingsPages.Page(context.getString(R.string.mobile_settings_captions), rows);
+    }
+
+    private static CharSequence preferredSubtitleLanguagesSummary(Context context) {
+        List<String> selected = MeTubePrefs.instance(context).getSubtitleOtherLanguages();
+        if (selected.isEmpty()) {
+            return context.getString(R.string.mobile_settings_caption_other_languages_none);
+        }
+        Locale appLocale = context.getResources().getConfiguration().getLocales().get(0);
+        StringBuilder text = new StringBuilder();
+        for (String language : selected) {
+            if (text.length() > 0) {
+                text.append(", ");
+            }
+            text.append(SubtitlePriority.displayLanguageName(language, appLocale));
+        }
+        return text;
+    }
+
+    private static void showPreferredSubtitleLanguagesDialog(@androidx.annotation.NonNull SettingsPageFragment page) {
+        Context context = page.requireContext();
+        MeTubePrefs prefs = MeTubePrefs.instance(context);
+        Locale appLocale = context.getResources().getConfiguration().getLocales().get(0);
+        List<String> codes = SubtitlePriority.availableLanguageCodes(appLocale);
+        List<String> selected = prefs.getSubtitleOtherLanguages();
+        boolean[] checked = new boolean[codes.size()];
+        for (int i = 0; i < codes.size(); i++) {
+            for (String language : selected) {
+                if (SubtitlePriority.matchesLanguage("", codes.get(i), language)
+                        || codes.get(i).equals(SubtitlePriority.languageKey(language))) {
+                    checked[i] = true;
+                    break;
+                }
+            }
+        }
+        String[] labels = new String[codes.size()];
+        for (int i = 0; i < codes.size(); i++) {
+            labels[i] = SubtitlePriority.displayLanguageName(codes.get(i), appLocale);
+        }
+        androidx.appcompat.app.AlertDialog dialog = new com.google.android.material.dialog.MaterialAlertDialogBuilder(
+                context, R.style.MobileAlertDialog)
+                .setTitle(R.string.mobile_settings_caption_other_languages)
+                .setMultiChoiceItems(labels, checked, (d, which, isChecked) -> checked[which] = isChecked)
+                .setNegativeButton(android.R.string.cancel, null)
+                .setNeutralButton(R.string.mobile_settings_caption_other_languages_clear, (d, which) -> {
+                    prefs.setSubtitleOtherLanguages(Collections.emptyList());
+                    page.rebuild();
+                })
+                .setPositiveButton(android.R.string.ok, (d, which) -> {
+                    List<String> picked = new ArrayList<>();
+                    for (int i = 0; i < codes.size(); i++) {
+                        if (checked[i]) {
+                            picked.add(codes.get(i));
+                        }
+                    }
+                    prefs.setSubtitleOtherLanguages(picked);
+                    page.rebuild();
+                })
+                .create();
+        page.showDialog(dialog);
     }
 
     // ---------------------------------------------------------------------------------------------

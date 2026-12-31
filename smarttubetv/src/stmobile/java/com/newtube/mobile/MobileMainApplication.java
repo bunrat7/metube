@@ -169,7 +169,7 @@ public class MobileMainApplication extends MainApplication {
 
         // MeTube(fork): sync the phone privacy policy switches before any playback/analytics call.
         com.newtube.mobile.prefs.MeTubePrefs.instance(this);
-        // MeTube(fork): keep the launcher alias (MeTube vs cosmetic YouTube camouflage) in sync.
+        // MeTube(fork): keep the launcher alias (MeTube vs inconspicuous YouTube mode) in sync.
         LauncherBranding.apply(this);
 
         // NEWTUBE(issue #113): restore the persisted playback queue (per profile) and keep it
@@ -182,6 +182,8 @@ public class MobileMainApplication extends MainApplication {
         // Counts our started screens from the first one on, so a PiP the user opened from the
         // player menu is not "restored" by Home gaining focus under it (SystemPipBridge).
         SystemPipBridge.install(this);
+        // MeTube(fork): upload offline likes/ratings/comments once a validated connection returns.
+        com.newtube.mobile.offline.OfflineActionQueue.install(this);
         // A card tap on the video already playing in PiP or the mini player expands that player
         // instead of opening (and re-preparing) the same video again.
         com.liskovsoft.smartyoutubetv2.common.app.presenters.dialogs.VideoActionPresenter.setPlayingReturn(

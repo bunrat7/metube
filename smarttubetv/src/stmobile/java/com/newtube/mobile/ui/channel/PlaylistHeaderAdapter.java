@@ -27,6 +27,7 @@ class PlaylistHeaderAdapter extends RecyclerView.Adapter<PlaylistHeaderAdapter.H
     interface Callbacks {
         void onPlayAll();
         void onShuffle();
+        void onDownload();
         void onRemoveWatched();
     }
 
@@ -110,6 +111,7 @@ class PlaylistHeaderAdapter extends RecyclerView.Adapter<PlaylistHeaderAdapter.H
         private final TextView mMeta;
         private final MaterialButton mPlayAll;
         private final MaterialButton mShuffle;
+        private final MaterialButton mDownload;
         private final MaterialButton mRemoveWatched;
 
         HeaderHolder(@NonNull View itemView, Callbacks callbacks) {
@@ -122,10 +124,12 @@ class PlaylistHeaderAdapter extends RecyclerView.Adapter<PlaylistHeaderAdapter.H
             mMeta = itemView.findViewById(R.id.mobile_channel_uploads_header_meta);
             mPlayAll = itemView.findViewById(R.id.mobile_channel_uploads_header_play_all);
             mShuffle = itemView.findViewById(R.id.mobile_channel_uploads_shuffle);
+            mDownload = itemView.findViewById(R.id.mobile_channel_uploads_download);
             mRemoveWatched = itemView.findViewById(R.id.mobile_channel_uploads_remove_watched);
 
             mPlayAll.setOnClickListener(v -> callbacks.onPlayAll());
             mShuffle.setOnClickListener(v -> callbacks.onShuffle());
+            mDownload.setOnClickListener(v -> callbacks.onDownload());
             mRemoveWatched.setOnClickListener(v -> callbacks.onRemoveWatched());
         }
 
@@ -151,6 +155,7 @@ class PlaylistHeaderAdapter extends RecyclerView.Adapter<PlaylistHeaderAdapter.H
 
             mPlayAll.setEnabled(actionsEnabled);
             mShuffle.setEnabled(actionsEnabled);
+            mDownload.setEnabled(actionsEnabled);
 
             String coverUrl = playlist.getCardImageUrl();
             Glide.with(itemView.getContext().getApplicationContext()).load(coverUrl).centerCrop().into(mCover);

@@ -79,23 +79,57 @@
         <item quantity="other">%d kinds of videos hidden</item>
     </plurals>
     <string name="mobile_settings_hidden_watched">Watched videos</string>
-    <string name="mobile_settings_hidden_watched_home">Hide watched videos on Home</string>
-    <string name="mobile_settings_hidden_watched_subscriptions">Hide watched videos in Subscriptions</string>
+    <string name="mobile_settings_hidden_watched_home">Watched videos on Home</string>
+    <string name="mobile_settings_hidden_watched_subscriptions">Watched videos in Subscriptions</string>
+    <string name="mobile_settings_watched_off">Off</string>
+    <string name="mobile_settings_watched_off_desc">Show watched videos as usual</string>
+    <string name="mobile_settings_watched_dim">Dim</string>
+    <string name="mobile_settings_watched_dim_desc">Fade watched videos so they stand out less</string>
+    <string name="mobile_settings_watched_hide">Hide</string>
+    <string name="mobile_settings_watched_hide_desc">Take watched videos out of the feed</string>
     <string name="mobile_settings_hidden_watched_later">Remove watched videos from Watch later</string>
     <string name="mobile_settings_hidden_watched_later_summary">Takes a video off your Watch later playlist once you finish it</string>
-    <string name="mobile_settings_hidden_watched_note">Uses your YouTube watch history, so it needs you signed in.</string>
+    <string name="mobile_settings_hidden_watched_note">Dim fades videos you\'ve watched; Hide removes them and loads more in their place. Uses your YouTube watch history, so it needs you signed in.</string>
     <string name="mobile_settings_hidden_upcoming">Upcoming premieres and streams</string>
     <string name="mobile_settings_hidden_upcoming_home">Hide on Home</string>
     <string name="mobile_settings_hidden_upcoming_subscriptions">Hide in Subscriptions</string>
     <string name="mobile_settings_hidden_upcoming_channels">Hide on channel pages</string>
     <string name="mobile_settings_hidden_live">Live streams</string>
     <string name="mobile_settings_hidden_live_subscriptions">Hide live streams in Subscriptions</string>
+    <string name="mobile_settings_blocklist">Blocked channels and keywords</string>
+    <string name="mobile_settings_blocklist_none">Nothing blocked</string>
+    <plurals name="mobile_settings_blocklist_channels_count">
+        <item quantity="one">%d channel blocked</item>
+        <item quantity="other">%d channels blocked</item>
+    </plurals>
+    <plurals name="mobile_settings_blocklist_keywords_count">
+        <item quantity="one">%d keyword blocked</item>
+        <item quantity="other">%d keywords blocked</item>
+    </plurals>
+    <string name="mobile_settings_blocklist_note">Videos from these channels and videos with these words in the title are hidden on Home, Subscriptions and in search. You can also block a channel from a video\'s ⋮ menu.</string>
+    <string name="mobile_settings_blocklist_channels">Blocked channels</string>
+    <string name="mobile_settings_blocklist_channels_none">No channels blocked</string>
+    <string name="mobile_settings_blocklist_keywords">Blocked keywords</string>
+    <string name="mobile_settings_blocklist_keywords_none">No keywords blocked</string>
+    <string name="mobile_settings_blocklist_add_channel">Block a channel</string>
+    <string name="mobile_settings_blocklist_add_keyword">Block a keyword</string>
+    <string name="mobile_settings_blocklist_channel_hint">Channel name or ID</string>
+    <string name="mobile_settings_blocklist_channel_help">Type the channel\'s name as it appears under its videos, or its UC… ID.</string>
+    <string name="mobile_settings_blocklist_keyword_hint">Word or phrase</string>
+    <string name="mobile_settings_blocklist_keyword_help">Hides any video whose title contains it, ignoring case and accents.</string>
+    <string name="mobile_settings_blocklist_add">Add</string>
+    <string name="mobile_settings_blocklist_remove">Remove</string>
+    <string name="mobile_settings_blocklist_remove_channel_title">Unblock channel?</string>
+    <string name="mobile_settings_blocklist_remove_channel_body">Videos from %1$s will show again.</string>
+    <string name="mobile_settings_blocklist_remove_keyword_title">Remove keyword?</string>
+    <string name="mobile_settings_blocklist_remove_keyword_body">Videos with “%1$s” in the title will show again.</string>
     <string name="mobile_settings_video_menu">Video menu</string>
     <string name="mobile_settings_video_menu_summary">Choose what the ⋮ menu offers</string>
     <string name="mobile_settings_video_menu_note">What the ⋮ menu on a video offers, and the menu you get by holding a tab. An item only shows where it applies.</string>
     <string name="mobile_settings_menu_play">Playing</string>
     <string name="mobile_settings_menu_queue_add">Add to queue</string>
     <string name="mobile_settings_menu_save">Saving</string>
+    <string name="mobile_settings_menu_save_to">Save to�</string>
     <string name="mobile_settings_menu_recent_playlist">Save to the last playlist used</string>
     <string name="mobile_settings_menu_save_playlist">Save or remove the playlist</string>
     <string name="mobile_settings_menu_channel">Channel and recommendations</string>
@@ -154,7 +188,7 @@
     <string name="mobile_settings_restore_file_summary">Pick a MeTube backup ZIP (for example from Documents/SmartTubeBackup)</string>
     <string name="mobile_settings_auto_backup">Automatic backup</string>
     <string name="mobile_settings_auto_backup_off">Never</string>
-    <string name="mobile_settings_backup_note">A backup holds everything you set up in MeTube. What belongs to your YouTube account, like subscriptions and history, stays there.</string>
+    <string name="mobile_settings_backup_note">A backup contains only your MeTube settings and preferences. It does not include downloaded videos, subtitles or other files, and nothing from your YouTube account such as subscriptions or history.</string>
 
     <!-- Playback -->
     <string name="mobile_settings_video_ends">When a video ends</string>
@@ -220,6 +254,12 @@
     <string name="mobile_settings_caption_position">Distance from the bottom</string>
     <string name="mobile_settings_caption_per_channel">Remember captions per channel</string>
     <string name="mobile_settings_caption_per_channel_summary">Captions you turn on come back for that channel only. Off: your last caption language follows you to every video</string>
+    <string name="mobile_settings_caption_prefer_other">Prefer other subtitle languages</string>
+    <string name="mobile_settings_caption_prefer_other_summary">After your app language, put the languages you pick first</string>
+    <string name="mobile_settings_caption_other_languages">Preferred subtitle languages</string>
+    <string name="mobile_settings_caption_other_languages_none">None</string>
+    <string name="mobile_settings_caption_other_languages_clear">Clear</string>
+    <string name="mobile_settings_caption_order_note">Real subtitles always come first, whatever the language. Within each group your app language is first, then the languages you pick here.</string>
     <string name="mobile_settings_caption_system">Android caption settings</string>
     <string name="mobile_settings_caption_system_summary">Used by the System style</string>
     <string name="mobile_settings_captions_note">Turn captions on, or pick their language, from the CC button in the player.</string>
@@ -307,7 +347,7 @@
     <string name="mobile_settings_download_comments_count">Comments to save</string>
     <string name="mobile_settings_download_comments_count_value">%1$d comments</string>
 
-    <!-- MeTube(fork): privacy, channel header, captions menu and launcher camouflage -->
+    <!-- MeTube(fork): privacy, channel header, captions menu and inconspicuous mode -->
     <string name="mobile_settings_privacy_tracking">Tracking and network</string>
     <string name="mobile_settings_privacy_watch_later">Watch later</string>
     <string name="mobile_settings_guest_history_note">Guest mode keeps your watch history, playlists, Watch later and follows only on this phone. Nothing is sent to a YouTube account.</string>
@@ -325,9 +365,29 @@
     <string name="mobile_settings_channel_header_summary">Show banner, avatar, subscriber count, Follow/Subscribe pill and notification bell on channel pages</string>
     <string name="mobile_settings_captions_reorg">Reorganize subtitle menu</string>
     <string name="mobile_settings_captions_reorg_summary">Group manual, automatic and translated captions separately, with your recent languages first</string>
-    <string name="mobile_settings_launcher_camouflage">Show YouTube name and icon</string>
-    <string name="mobile_settings_launcher_camouflage_summary">Cosmetic only: changes the launcher label and icon of MeTube to YouTube</string>
-    <string name="mobile_settings_launcher_camouflage_note">This only changes how the app looks on the home screen and app drawer. MeTube stays the same app with the same package; nothing else changes.</string>
+    <string name="mobile_settings_launcher_inconspicuous">Inconspicuous mode</string>
+    <string name="mobile_settings_launcher_inconspicuous_summary">Shows the real red YouTube app icon and name on your home screen</string>
+    <string name="mobile_settings_launcher_inconspicuous_note">This only changes how the app looks on the home screen and app drawer. MeTube stays the same app with the same package; nothing else changes.</string>
+
+    <!-- Privacy-friendly YouTube proxy (front-end instance for web/feed requests) -->
+    <string name="mobile_settings_privacy_proxy">Privacy-friendly YouTube proxy</string>
+    <string name="mobile_settings_privacy_proxy_summary">Fetches channel pages and feeds through a YouTube front-end instead of YouTube directly</string>
+    <string name="mobile_settings_privacy_proxy_url">Proxy instance</string>
+    <string name="mobile_settings_privacy_proxy_url_hint">Instance address</string>
+    <string name="mobile_settings_privacy_proxy_url_help">For example https://inv.nadeko.net. Blank or invalid addresses reset to the default trusted instance. Your account, recommendations and playback still use YouTube\'s API so the home feed keeps working.</string>
+    <string name="mobile_settings_privacy_proxy_save">Save</string>
+    <string name="mobile_settings_privacy_proxy_note">When on, public channel pages, banners and RSS feeds go through this instance. Leaving it off connects to YouTube directly.</string>
+
+    <!-- Player top-right icons editor -->
+    <string name="mobile_settings_player_top_icons">Player top icons</string>
+    <string name="mobile_settings_player_top_icons_summary">Choose and reorder the icons at the top right of the player</string>
+    <string name="mobile_settings_player_top_icons_hint">Drag the icons to change their order in the player. Use the switches to show or hide them.</string>
+    <string name="mobile_settings_player_top_icons_drag">Drag to reorder</string>
+    <string name="mobile_settings_player_top_icons_always">Settings (always shown)</string>
+    <string name="mobile_settings_player_top_icons_reset">Reset to default</string>
+    <string name="mobile_settings_player_top_icons_sleep_short">Sleep</string>
+    <string name="mobile_settings_player_top_icons_cast_short">Cast</string>
+    <string name="mobile_settings_player_top_icons_gear_short">Settings</string>
 
     <!-- About -->
     <string name="mobile_settings_version">Version</string>

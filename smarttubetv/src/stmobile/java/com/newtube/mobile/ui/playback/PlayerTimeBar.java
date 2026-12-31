@@ -873,10 +873,10 @@ public class PlayerTimeBar extends View implements TimeBar {
         }
     }
 
-    /** A swipe's seek per dp at first: 72 dp (about a centimetre) is about a double tap's 10 s. */
-    private static final float SWIPE_MS_PER_DP = 100f;
-    /** ...plus this much per (100 dp)^3: 3 min at 250 dp, 10 min across a portrait screen. */
-    private static final float SWIPE_CUBIC_MS = 10_000f;
+    /** A swipe's seek per dp at first - deliberately gentle so short swipes don't overshoot. */
+    private static final float SWIPE_MS_PER_DP = 65f;
+    /** ...plus this much per (100 dp)^3: still fine for long swipes, half as twitchy near edges. */
+    private static final float SWIPE_CUBIC_MS = 5_000f;
 
     /**
      * How far a sideways swipe of {@code dp} (signed, physical dp) seeks: linear while it is short,

@@ -18,6 +18,7 @@ public final class ForkPolicy {
     private static volatile boolean sReportWatchHistory = true;
     private static volatile boolean sAutoRemoveWatched = false;
     private static volatile boolean sCaptionsMenuReorganized = false;
+    private static volatile boolean sHideWatchedHome = true;
 
     private static final Set<String> TRACKING_PARAMS = new HashSet<>(Arrays.asList(
             "si", "pp", "feature", "fbclid", "gclid", "dclid", "msclkid",
@@ -66,6 +67,19 @@ public final class ForkPolicy {
 
     public static void setCaptionsMenuReorganized(boolean reorganized) {
         sCaptionsMenuReorganized = reorganized;
+    }
+
+    /**
+     * Whether Home/Suggestions drop videos watched past 95% while the group is built. MeTube's
+     * phone app turns this off unless the user picked "Hide" for watched videos on Home, so the
+     * Off and Dim modes can still show them.
+     */
+    public static boolean isHideWatchedHomeEnabled() {
+        return sHideWatchedHome;
+    }
+
+    public static void setHideWatchedHomeEnabled(boolean enabled) {
+        sHideWatchedHome = enabled;
     }
 
     /**

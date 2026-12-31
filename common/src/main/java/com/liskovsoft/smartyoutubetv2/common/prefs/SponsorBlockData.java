@@ -255,7 +255,7 @@ public class SponsorBlockData {
         String colorCategories = Helpers.parseStr(split, 7);
         mIsDontSkipSegmentAgainEnabled = Helpers.parseBoolean(split, 8, false);
         String excludedChannels = Helpers.parseStr(split, 9);
-        mIsPaidContentNotificationEnabled = Helpers.parseBoolean(split, 10, false);
+        mIsPaidContentNotificationEnabled = Helpers.parseBoolean(split, 10, true);
         mIgnoredDurationMs = Helpers.parseLong(split, 11, 5_000);
 
         if (colorCategories != null) {
@@ -290,15 +290,15 @@ public class SponsorBlockData {
             }
         }
 
-        // Easy add new segments
+        // Easy add new segments. MeTube defaults: skip only sponsors and unpaid/self-promo;
+        // every other category asks the viewer first. All of them stay editable in Settings.
         for (String segmentCategory : mAllCategories) {
             if (getAction(segmentCategory) == ACTION_UNDEFINED) {
-                // Disable filler category by default
-                // This category is very extreme and is recommended to be disabled by default because of that.
-                if (SponsorSegment.CATEGORY_FILLER.equals(segmentCategory)) {
-                    mActions.add(SegmentAction.from(segmentCategory, ACTION_DO_NOTHING));
+                if (SponsorSegment.CATEGORY_SPONSOR.equals(segmentCategory)
+                        || SponsorSegment.CATEGORY_SELF_PROMO.equals(segmentCategory)) {
+                    mActions.add(SegmentAction.from(segmentCategory, ACTION_SKIP_ONLY));
                 } else {
-                    mActions.add(SegmentAction.from(segmentCategory, ACTION_SKIP_WITH_TOAST));
+                    mActions.add(SegmentAction.from(segmentCategory, ACTION_SHOW_DIALOG));
                 }
             }
         }

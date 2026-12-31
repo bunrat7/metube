@@ -8,10 +8,20 @@ import android.content.pm.PackageManager;
 import android.content.pm.ResolveInfo;
 import android.net.Uri;
 import android.provider.Settings;
+import android.text.Editable;
+import android.text.TextWatcher;
+import android.util.Pair;
+import android.view.LayoutInflater;
+import android.view.View;
+import android.view.inputmethod.EditorInfo;
+import android.widget.EditText;
+import android.widget.TextView;
 
 import androidx.annotation.NonNull;
+import androidx.appcompat.app.AlertDialog;
 
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
+import com.google.android.material.textfield.TextInputLayout;
 import com.liskovsoft.mediaserviceinterfaces.data.MediaGroup;
 import com.liskovsoft.smartyoutubetv2.common.app.models.data.Video;
 import com.liskovsoft.smartyoutubetv2.common.app.presenters.BrowsePresenter;
@@ -23,6 +33,7 @@ import com.liskovsoft.smartyoutubetv2.common.app.presenters.settings.LanguageSet
 import com.liskovsoft.smartyoutubetv2.common.misc.BackupAndRestoreManager;
 import com.liskovsoft.smartyoutubetv2.common.misc.MediaServiceManager;
 import com.liskovsoft.smartyoutubetv2.common.misc.VideoDownloads;
+import com.liskovsoft.smartyoutubetv2.common.prefs.BlockedChannelData;
 import com.liskovsoft.smartyoutubetv2.common.prefs.GeneralData;
 import com.liskovsoft.smartyoutubetv2.common.prefs.MainUIData;
 import com.liskovsoft.smartyoutubetv2.common.prefs.SearchData;
@@ -41,6 +52,7 @@ import java.util.Collections;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.function.Consumer;
 
 /**
  * The app-side pages of the phone Settings: General, Feeds (tabs, hidden videos, the video menu),
@@ -93,17 +105,17 @@ final class AppPages {
                 context.getString(R.string.mobile_settings_24_hour_summary),
                 generalData::is24HourLocaleEnabled, generalData::set24HourLocaleEnabled).needsRestart());
 
-        // MeTube(fork): cosmetic launcher camouflage only. Clearly labelled so nobody mistakes
+        // MeTube(fork): inconspicuous mode changes only the launcher name/icon (real YouTube app icon). Clearly labelled so nobody mistakes
         // it for a different app or a change to the package.
         final MeTubePrefs generalPrefs = MeTubePrefs.instance(context);
         rows.add(SettingsRow.divider());
-        rows.add(SettingsRow.toggle(context.getString(R.string.mobile_settings_launcher_camouflage),
-                context.getString(R.string.mobile_settings_launcher_camouflage_summary),
-                generalPrefs::isLauncherCamouflageEnabled, on -> {
-                    generalPrefs.setLauncherCamouflageEnabled(on);
+        rows.add(SettingsRow.toggle(context.getString(R.string.mobile_settings_launcher_inconspicuous),
+                context.getString(R.string.mobile_settings_launcher_inconspicuous_summary),
+                generalPrefs::isLauncherInconspicuousEnabled, on -> {
+                    generalPrefs.setLauncherInconspicuousEnabled(on);
                     LauncherBranding.apply(context);
                 }));
-        rows.add(SettingsRow.note(context.getString(R.string.mobile_settings_launcher_camouflage_note)));
+        rows.add(SettingsRow.note(context.getString(R.string.mobile_settings_launcher_inconspicuous_note)));
 
         return new SettingsPages.Page(context.getString(R.string.mobile_settings_general), rows);
     }
@@ -218,6 +230,8 @@ final class AppPages {
                 () -> context.getString(R.string.mobile_settings_tabs_summary), SettingsPages.FEEDS_TABS));
         rows.add(SettingsRow.page(context.getString(R.string.mobile_settings_hidden),
                 () -> hiddenSummary(context), SettingsPages.FEEDS_HIDDEN));
+        rows.add(SettingsRow.page(context.getString(R.string.mobile_settings_blocklist),
+                () -> blocklistSummary(context), SettingsPages.FEEDS_BLOCKLIST));
         rows.add(SettingsRow.page(context.getString(R.string.mobile_settings_video_menu),
                 () -> context.getString(R.string.mobile_settings_video_menu_summary), SettingsPages.FEEDS_MENU));
 
@@ -327,7 +341,7 @@ final class AppPages {
         }
     }
 
-    /** "Upcoming on Home" / "3 kinds of videos" / "Nothing hidden". */
+    /** "3 kinds of videos" / "Nothing hidden". */
     private static CharSequence hiddenSummary(Context context) {
         MediaServiceData data = MediaServiceData.instance();
         int count = 0;
@@ -336,13 +350,18 @@ final class AppPages {
                 count++;
             }
         }
+        MeTubePrefs prefs = MeTubePrefs.instance(context);
+        if (prefs.getWatchedHomeMode() == MeTubePrefs.WATCHED_HIDE) {
+            count++;
+        }
+        if (prefs.getWatchedSubscriptionsMode() == MeTubePrefs.WATCHED_HIDE) {
+            count++;
+        }
         return count == 0 ? context.getString(R.string.mobile_settings_hidden_none)
                 : context.getResources().getQuantityString(R.plurals.mobile_settings_hidden_count, count, count);
     }
 
     private static final int[] HIDDEN_FLAGS = {
-            MediaServiceData.CONTENT_WATCHED_HOME,
-            MediaServiceData.CONTENT_WATCHED_SUBSCRIPTIONS,
             MediaServiceData.CONTENT_UPCOMING_HOME,
             MediaServiceData.CONTENT_UPCOMING_SUBSCRIPTIONS,
             MediaServiceData.CONTENT_UPCOMING_CHANNEL,
@@ -350,13 +369,36 @@ final class AppPages {
             MediaServiceData.CONTENT_WATCHED_WATCH_LATER,
     };
 
+    /** "Nothing blocked" / "2 channels blocked, 1 keyword blocked". */
+    private static CharSequence blocklistSummary(Context context) {
+        BlockedChannelData blocked = BlockedChannelData.instance(context);
+        int channels = blocked.getChannelCount();
+        int keywords = MeTubePrefs.instance(context).getBlockedKeywords().size();
+        if (channels == 0 && keywords == 0) {
+            return context.getString(R.string.mobile_settings_blocklist_none);
+        }
+        List<String> parts = new ArrayList<>(2);
+        if (channels > 0) {
+            parts.add(context.getResources().getQuantityString(
+                    R.plurals.mobile_settings_blocklist_channels_count, channels, channels));
+        }
+        if (keywords > 0) {
+            parts.add(context.getResources().getQuantityString(
+                    R.plurals.mobile_settings_blocklist_keywords_count, keywords, keywords));
+        }
+        return android.text.TextUtils.join(", ", parts);
+    }
+
     static SettingsPages.Page hidden(Context context) {
         List<SettingsRow> rows = new ArrayList<>();
         MediaServiceData data = MediaServiceData.instance();
+        MeTubePrefs prefs = MeTubePrefs.instance(context);
 
         rows.add(SettingsRow.header(context.getString(R.string.mobile_settings_hidden_watched)));
-        rows.add(hiddenToggle(context, data, R.string.mobile_settings_hidden_watched_home, 0, MediaServiceData.CONTENT_WATCHED_HOME));
-        rows.add(hiddenToggle(context, data, R.string.mobile_settings_hidden_watched_subscriptions, 0, MediaServiceData.CONTENT_WATCHED_SUBSCRIPTIONS));
+        rows.add(watchedModeChoice(context, R.string.mobile_settings_hidden_watched_home,
+                () -> prefs.getWatchedHomeMode(), prefs::setWatchedHomeMode));
+        rows.add(watchedModeChoice(context, R.string.mobile_settings_hidden_watched_subscriptions,
+                () -> prefs.getWatchedSubscriptionsMode(), prefs::setWatchedSubscriptionsMode));
         rows.add(hiddenToggle(context, data, R.string.mobile_settings_hidden_watched_later,
                 R.string.mobile_settings_hidden_watched_later_summary, MediaServiceData.CONTENT_WATCHED_WATCH_LATER));
         rows.add(SettingsRow.note(context.getString(R.string.mobile_settings_hidden_watched_note)));
@@ -375,6 +417,203 @@ final class AppPages {
     private static SettingsRow hiddenToggle(Context context, MediaServiceData data, int titleRes, int summaryRes, int flag) {
         return SettingsRow.toggle(context.getString(titleRes), summaryRes != 0 ? context.getString(summaryRes) : null,
                 () -> data.isContentHidden(flag), on -> data.setContentHidden(flag, on));
+    }
+
+    /** MeTube(fork): Off / Dim / Hide for watched videos in Home or Subscriptions. */
+    private static SettingsRow watchedModeChoice(Context context, int titleRes,
+                                                 java.util.function.Supplier<Integer> current,
+                                                 Consumer<Integer> pick) {
+        return SettingsRow.<Integer>choice(context.getString(titleRes))
+                .option(context.getString(R.string.mobile_settings_watched_off),
+                        context.getString(R.string.mobile_settings_watched_off_desc), MeTubePrefs.WATCHED_OFF)
+                .option(context.getString(R.string.mobile_settings_watched_dim),
+                        context.getString(R.string.mobile_settings_watched_dim_desc), MeTubePrefs.WATCHED_DIM)
+                .option(context.getString(R.string.mobile_settings_watched_hide),
+                        context.getString(R.string.mobile_settings_watched_hide_desc), MeTubePrefs.WATCHED_HIDE)
+                .bind(current, pick::accept);
+    }
+
+    // ---------------------------------------------------------------------------------------------
+    // Blocked channels and keywords (MeTube fork)
+    // ---------------------------------------------------------------------------------------------
+
+    static SettingsPages.Page blockList(Context context) {
+        List<SettingsRow> rows = new ArrayList<>();
+        BlockedChannelData blocked = BlockedChannelData.instance(context);
+        MeTubePrefs prefs = MeTubePrefs.instance(context);
+
+        rows.add(SettingsRow.note(context.getString(R.string.mobile_settings_blocklist_note)));
+
+        rows.add(SettingsRow.header(context.getString(R.string.mobile_settings_blocklist_channels)));
+        List<Pair<String, String>> channels = blocked.getChannelIdsWithNames();
+        for (Pair<String, String> channel : channels) {
+            if (channel == null) {
+                continue;
+            }
+            String id = channel.first != null ? channel.first.trim() : "";
+            String name = channel.second != null ? channel.second.trim() : "";
+            if (id.isEmpty() && name.isEmpty()) {
+                continue;
+            }
+            String title = !name.isEmpty() ? name : id;
+            String summary = !name.isEmpty() && !id.isEmpty() ? id : null;
+            rows.add(SettingsRow.action(title, summary, page -> confirm(page,
+                    context.getString(R.string.mobile_settings_blocklist_remove_channel_title),
+                    context.getString(R.string.mobile_settings_blocklist_remove_channel_body, title),
+                    context.getString(R.string.mobile_settings_blocklist_remove),
+                    () -> {
+                        blocked.removeChannel(channel.first, channel.second);
+                        blocked.persistNow();
+                        page.rebuild();
+                    })));
+        }
+        if (channels.isEmpty()) {
+            rows.add(SettingsRow.note(context.getString(R.string.mobile_settings_blocklist_channels_none)));
+        }
+        rows.add(SettingsRow.action(context.getString(R.string.mobile_settings_blocklist_add_channel),
+                null, page -> showAddChannelDialog(page)));
+
+        rows.add(SettingsRow.header(context.getString(R.string.mobile_settings_blocklist_keywords)));
+        List<String> keywords = prefs.getBlockedKeywords();
+        for (String keyword : keywords) {
+            rows.add(SettingsRow.action(keyword, null, page -> confirm(page,
+                    context.getString(R.string.mobile_settings_blocklist_remove_keyword_title),
+                    context.getString(R.string.mobile_settings_blocklist_remove_keyword_body, keyword),
+                    context.getString(R.string.mobile_settings_blocklist_remove),
+                    () -> {
+                        prefs.removeBlockedKeyword(keyword);
+                        page.rebuild();
+                    })));
+        }
+        if (keywords.isEmpty()) {
+            rows.add(SettingsRow.note(context.getString(R.string.mobile_settings_blocklist_keywords_none)));
+        }
+        rows.add(SettingsRow.action(context.getString(R.string.mobile_settings_blocklist_add_keyword),
+                null, page -> showAddKeywordDialog(page)));
+
+        return new SettingsPages.Page(context.getString(R.string.mobile_settings_blocklist), rows);
+    }
+
+    private static final java.util.regex.Pattern CHANNEL_ID = java.util.regex.Pattern.compile("^UC[A-Za-z0-9_-]{22}$");
+
+    private static void showAddChannelDialog(@NonNull SettingsPageFragment page) {
+        Context context = page.requireContext();
+        BlockedChannelData blocked = BlockedChannelData.instance(context);
+        showBlocklistInputDialog(page, R.string.mobile_settings_blocklist_add_channel,
+                R.string.mobile_settings_blocklist_channel_hint,
+                R.string.mobile_settings_blocklist_channel_help,
+                value -> {
+                    String channel = value.trim();
+                    if (CHANNEL_ID.matcher(channel).matches()) {
+                        blocked.addChannel(channel, null);
+                    } else {
+                        blocked.addChannel(null, channel);
+                    }
+                    blocked.persistNow();
+                });
+    }
+
+    private static void showAddKeywordDialog(@NonNull SettingsPageFragment page) {
+        Context context = page.requireContext();
+        MeTubePrefs prefs = MeTubePrefs.instance(context);
+        showBlocklistInputDialog(page, R.string.mobile_settings_blocklist_add_keyword,
+                R.string.mobile_settings_blocklist_keyword_hint,
+                R.string.mobile_settings_blocklist_keyword_help,
+                prefs::addBlockedKeyword);
+    }
+
+    private static void showPrivacyProxyDialog(@NonNull SettingsPageFragment page) {
+        Context context = page.requireContext();
+        MeTubePrefs prefs = MeTubePrefs.instance(context);
+        MaterialAlertDialogBuilder builder = new MaterialAlertDialogBuilder(context, R.style.MobileAlertDialog);
+        View content = LayoutInflater.from(builder.getContext()).inflate(R.layout.dialog_mobile_blocklist_input, null);
+        TextInputLayout inputLayout = content.findViewById(R.id.blocklist_input_layout);
+        EditText input = content.findViewById(R.id.blocklist_input);
+        TextView help = content.findViewById(R.id.blocklist_input_help);
+        inputLayout.setHint(context.getString(R.string.mobile_settings_privacy_proxy_url_hint));
+        help.setText(context.getString(R.string.mobile_settings_privacy_proxy_url_help));
+        input.setText(prefs.getPrivacyProxyBaseUrl());
+        input.setSelection(input.length());
+
+        AlertDialog dialog = builder
+                .setTitle(R.string.mobile_settings_privacy_proxy_url)
+                .setView(content)
+                .setNegativeButton(android.R.string.cancel, null)
+                .setPositiveButton(R.string.mobile_settings_privacy_proxy_save, null)
+                .create();
+        dialog.setOnShowListener(d -> {
+            dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v -> {
+                String value = input.getText() != null ? input.getText().toString() : "";
+                prefs.setPrivacyProxyBaseUrl(value);
+                dialog.dismiss();
+                page.rebuild();
+            });
+            input.setOnEditorActionListener((v, actionId, event) -> {
+                if (actionId == EditorInfo.IME_ACTION_DONE) {
+                    dialog.getButton(AlertDialog.BUTTON_POSITIVE).performClick();
+                    return true;
+                }
+                return false;
+            });
+        });
+        page.showDialog(dialog);
+    }
+
+    private static void showBlocklistInputDialog(@NonNull SettingsPageFragment page, int titleRes,
+                                                 int hintRes, int helpRes, Consumer<String> onAdd) {
+        Context context = page.requireContext();
+        MaterialAlertDialogBuilder builder = new MaterialAlertDialogBuilder(context, R.style.MobileAlertDialog);
+        View content = LayoutInflater.from(builder.getContext()).inflate(R.layout.dialog_mobile_blocklist_input, null);
+        TextInputLayout inputLayout = content.findViewById(R.id.blocklist_input_layout);
+        EditText input = content.findViewById(R.id.blocklist_input);
+        TextView help = content.findViewById(R.id.blocklist_input_help);
+        inputLayout.setHint(context.getString(hintRes));
+        help.setText(helpRes);
+
+        AlertDialog dialog = builder
+                .setTitle(titleRes)
+                .setView(content)
+                .setNegativeButton(android.R.string.cancel, null)
+                .setPositiveButton(R.string.mobile_settings_blocklist_add, null)
+                .create();
+        dialog.setOnShowListener(d -> {
+            View positive = dialog.getButton(AlertDialog.BUTTON_POSITIVE);
+            Runnable validate = () -> positive.setEnabled(input.getText() != null
+                    && !input.getText().toString().trim().isEmpty());
+            validate.run();
+            input.addTextChangedListener(new TextWatcher() {
+                @Override public void beforeTextChanged(CharSequence s, int start, int count, int after) {
+                }
+
+                @Override public void onTextChanged(CharSequence s, int start, int before, int count) {
+                    inputLayout.setError(null);
+                    validate.run();
+                }
+
+                @Override public void afterTextChanged(Editable s) {
+                }
+            });
+            positive.setOnClickListener(v -> {
+                String value = input.getText() != null ? input.getText().toString().trim() : "";
+                if (value.isEmpty()) {
+                    return;
+                }
+                onAdd.accept(value);
+                dialog.dismiss();
+                page.rebuild();
+            });
+            input.setOnEditorActionListener((v, actionId, event) -> {
+                if (actionId == EditorInfo.IME_ACTION_DONE || actionId == EditorInfo.IME_ACTION_NEXT) {
+                    if (positive.isEnabled()) {
+                        positive.performClick();
+                    }
+                    return true;
+                }
+                return false;
+            });
+        });
+        dialog.show();
+        page.showDialog(dialog);
     }
 
     /**
@@ -401,16 +640,26 @@ final class AppPages {
         menuToggle(context, rows, data, MainUIData.MENU_ITEM_STREAM_REMINDER, R.string.set_stream_reminder);
 
         rows.add(SettingsRow.header(context.getString(R.string.mobile_settings_menu_save)));
-        menuToggle(context, rows, data, MainUIData.MENU_ITEM_ADD_TO_WATCH_LATER, R.string.add_video_to_watch_later);
-        menuToggle(context, rows, data, MainUIData.MENU_ITEM_ADD_TO_PLAYLIST, R.string.dialog_add_to_playlist);
+        rows.add(SettingsRow.toggle(context.getString(R.string.mobile_settings_menu_save_to), null,
+                () -> data.isMenuItemEnabled(MainUIData.MENU_ITEM_ADD_TO_WATCH_LATER)
+                        || data.isMenuItemEnabled(MainUIData.MENU_ITEM_ADD_TO_PLAYLIST)
+                        || data.isMenuItemEnabled(MainUIData.MENU_ITEM_ADD_TO_NEW_PLAYLIST),
+                on -> {
+                    long bits = MainUIData.MENU_ITEM_ADD_TO_WATCH_LATER
+                            | MainUIData.MENU_ITEM_ADD_TO_PLAYLIST
+                            | MainUIData.MENU_ITEM_ADD_TO_NEW_PLAYLIST;
+                    if (on) {
+                        data.setMenuItemEnabled(bits);
+                    } else {
+                        data.setMenuItemDisabled(bits);
+                    }
+                }));
         menuToggle(context, rows, data, MainUIData.MENU_ITEM_RECENT_PLAYLIST, R.string.mobile_settings_menu_recent_playlist);
-        menuToggle(context, rows, data, MainUIData.MENU_ITEM_ADD_TO_NEW_PLAYLIST, R.string.add_video_to_new_playlist);
         menuToggle(context, rows, data, MainUIData.MENU_ITEM_DOWNLOAD, R.string.dialog_download);
         menuToggle(context, rows, data, MainUIData.MENU_ITEM_MARK_AS_WATCHED, R.string.mark_as_watched);
         menuToggle(context, rows, data, MainUIData.MENU_ITEM_REMOVE_FROM_HISTORY, R.string.remove_from_history);
 
         rows.add(SettingsRow.header(context.getString(R.string.mobile_settings_menu_channel)));
-        menuToggle(context, rows, data, MainUIData.MENU_ITEM_OPEN_CHANNEL, R.string.open_channel);
         menuToggle(context, rows, data, MainUIData.MENU_ITEM_SUBSCRIBE, R.string.subscribe_to_channel);
         menuToggle(context, rows, data, MainUIData.MENU_ITEM_PIN_TO_SIDEBAR, R.string.pin_unpin_from_sidebar);
         menuToggle(context, rows, data, MainUIData.MENU_ITEM_NOT_INTERESTED, R.string.not_interested);
@@ -524,6 +773,13 @@ final class AppPages {
         rows.add(SettingsRow.toggle(context.getString(R.string.mobile_settings_sanitize_links),
                 context.getString(R.string.mobile_settings_sanitize_links_summary),
                 prefs::isLinkSanitizingEnabled, prefs::setLinkSanitizingEnabled));
+        rows.add(SettingsRow.toggle(context.getString(R.string.mobile_settings_privacy_proxy),
+                context.getString(R.string.mobile_settings_privacy_proxy_summary),
+                prefs::isPrivacyProxyEnabled, prefs::setPrivacyProxyEnabled));
+        rows.add(SettingsRow.action(0, context.getString(R.string.mobile_settings_privacy_proxy_url),
+                () -> prefs.getPrivacyProxyBaseUrl(), page -> showPrivacyProxyDialog(page))
+                .enabledWhen(prefs::isPrivacyProxyEnabled));
+        rows.add(SettingsRow.note(context.getString(R.string.mobile_settings_privacy_proxy_note)));
 
         rows.add(SettingsRow.divider());
         rows.add(SettingsRow.header(context.getString(R.string.mobile_settings_privacy_watch_later)));
@@ -586,10 +842,16 @@ final class AppPages {
 
     /** A confirmation whose button repeats the verb ("Clear"), red because it deletes something. */
     static void confirm(@NonNull SettingsPageFragment page, int titleRes, int bodyRes, int buttonRes, Runnable onConfirm) {
+        Context context = page.requireContext();
+        confirm(page, context.getString(titleRes), context.getString(bodyRes), context.getString(buttonRes), onConfirm);
+    }
+
+    static void confirm(@NonNull SettingsPageFragment page, CharSequence title, CharSequence body,
+                        CharSequence button, Runnable onConfirm) {
         page.showDialog(new MaterialAlertDialogBuilder(page.requireContext(), R.style.MobileAlertDialog)
-                .setTitle(titleRes)
-                .setMessage(bodyRes)
-                .setPositiveButton(buttonRes, (dialog, which) -> onConfirm.run())
+                .setTitle(title)
+                .setMessage(body)
+                .setPositiveButton(button, (dialog, which) -> onConfirm.run())
                 .setNegativeButton(android.R.string.cancel, null)
                 .show());
     }

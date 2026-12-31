@@ -1,5 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources xmlns:tools="http://schemas.android.com/tools">
+    <!-- Sleep-timer slider value indicator: a light popup with dark text, readable over both themes. -->
+    <style name="Widget.MeTube.SleepSliderLabel" parent="Widget.Material3.Slider.Label">
+        <item name="android:textColor">@color/mobile_sleep_slider_label_text</item>
+        <item name="backgroundTint">@color/mobile_sleep_slider_label_bg</item>
+    </style>
     <!--
       Touch UI theme for the stmobile flavor.
 

@@ -203,7 +203,9 @@ public final class DownloadsBridge implements VideoDownloads.Handler {
     }
 
     private void sync(Video card, DownloadItem item) {
-        card.localUri = item.isDone() ? item.outputUri : null;
+        // NEWTUBE(partial): an active (or paused) download with playable bytes opens its growing
+        // part files; a finished one uses the published file.
+        card.localUri = item.isDone() ? item.outputUri : PartialDownloadHub.partialUriIfPlayable(mContext, item);
         card.localSubtitles = item.isDone() ? localSubtitles(item) : null;
         card.cardImageUrl = item.thumbPath != null && new File(item.thumbPath).exists()
                 ? Uri.fromFile(new File(item.thumbPath)).toString()

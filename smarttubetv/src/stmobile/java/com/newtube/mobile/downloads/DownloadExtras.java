@@ -146,30 +146,53 @@ public final class DownloadExtras {
         return json.isNull(key) ? null : json.optString(key, null);
     }
 
-    /** One comment, as much of it as makes sense without a network connection. */
+    /**
+     * One comment, as much of it as makes sense without a network connection. The author photo
+     * is deliberately never stored: downloaded comments show a generated gradient-letter avatar.
+     * The id / nested action key let offline likes, replies and deletes be queued and uploaded
+     * once a connection returns.
+     */
     public static final class Comment implements CommentItem {
+        @Nullable public final String id;
         @Nullable public final String authorName;
         @Nullable public final String message;
         @Nullable public final String publishedDate;
         @Nullable public final String likeCount;
+        @Nullable public final String nestedCommentsKey;
+        @Nullable public final String replyCount;
+        public final boolean liked;
+        @Nullable public final String pinnedLabel;
 
         public Comment(@Nullable String authorName, @Nullable String message,
                        @Nullable String publishedDate, @Nullable String likeCount) {
+            this(null, authorName, message, publishedDate, likeCount, null, null, false, null);
+        }
+
+        public Comment(@Nullable String id, @Nullable String authorName, @Nullable String message,
+                       @Nullable String publishedDate, @Nullable String likeCount,
+                       @Nullable String nestedCommentsKey, @Nullable String replyCount,
+                       boolean liked, @Nullable String pinnedLabel) {
+            this.id = id;
             this.authorName = authorName;
             this.message = message;
             this.publishedDate = publishedDate;
             this.likeCount = likeCount;
+            this.nestedCommentsKey = nestedCommentsKey;
+            this.replyCount = replyCount;
+            this.liked = liked;
+            this.pinnedLabel = pinnedLabel;
         }
 
         public static Comment from(CommentItem item) {
-            return new Comment(item.getAuthorName(), item.getMessage(),
-                    item.getPublishedDate(), item.getLikeCount());
+            return new Comment(item.getId(), item.getAuthorName(), item.getMessage(),
+                    item.getPublishedDate(), item.getLikeCount(), item.getNestedCommentsKey(),
+                    item.getReplyCount(), item.isLiked(), item.getPinnedLabel());
         }
 
         @Override
         @Nullable
         public String getId() {
-            return null;
+            return id;
         }
 
         @Override
@@ -199,12 +222,12 @@ public final class DownloadExtras {
         @Override
         @Nullable
         public String getNestedCommentsKey() {
-            return null;
+            return nestedCommentsKey;
         }
 
         @Override
         public boolean isLiked() {
-            return false;
+            return liked;
         }
 
         @Override
@@ -216,7 +239,13 @@ public final class DownloadExtras {
         @Override
         @Nullable
         public String getReplyCount() {
-            return null;
+            return replyCount;
+        }
+
+        @Override
+        @Nullable
+        public String getPinnedLabel() {
+            return pinnedLabel;
         }
 
         @Override
@@ -226,16 +255,26 @@ public final class DownloadExtras {
 
         public JSONObject toJson() throws JSONException {
             JSONObject json = new JSONObject();
+            json.putOpt("id", id);
             json.putOpt("authorName", authorName);
             json.putOpt("message", message);
             json.putOpt("publishedDate", publishedDate);
             json.putOpt("likeCount", likeCount);
+            json.putOpt("nestedCommentsKey", nestedCommentsKey);
+            json.putOpt("replyCount", replyCount);
+            if (liked) {
+                json.put("liked", true);
+            }
+            json.putOpt("pinnedLabel", pinnedLabel);
             return json;
         }
 
         public static Comment fromJson(JSONObject json) {
-            return new Comment(optString(json, "authorName"), optString(json, "message"),
-                    optString(json, "publishedDate"), optString(json, "likeCount"));
+            return new Comment(optString(json, "id"), optString(json, "authorName"),
+                    optString(json, "message"), optString(json, "publishedDate"),
+                    optString(json, "likeCount"), optString(json, "nestedCommentsKey"),
+                    optString(json, "replyCount"), json.optBoolean("liked", false),
+                    optString(json, "pinnedLabel"));
         }
     }
 }

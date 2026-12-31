@@ -34,8 +34,10 @@ import com.liskovsoft.smartyoutubetv2.common.app.models.search.vineyard.Tag;
 import com.liskovsoft.smartyoutubetv2.common.app.presenters.SearchPresenter;
 import com.liskovsoft.smartyoutubetv2.common.app.views.SearchView;
 import com.liskovsoft.smartyoutubetv2.common.misc.NetPath;
+import com.liskovsoft.smartyoutubetv2.common.prefs.BlockedChannelData;
 import com.liskovsoft.smartyoutubetv2.tv.R;
 import com.newtube.mobile.ui.browse.VideoCardAdapter;
+import com.newtube.mobile.ui.common.ContentFilter;
 import com.newtube.mobile.ui.common.FilteredPageTopUp;
 import com.newtube.mobile.ui.common.MobileActivity;
 import com.newtube.mobile.ui.common.ShortsFilter;
@@ -118,6 +120,11 @@ public class MobileSearchActivity extends MobileActivity
     private final FilteredPageTopUp mTopUp = new FilteredPageTopUp();
     /** Which query a result group belongs to: a late page of an old query is dropped. */
     private final FilteredPageTopUp.Generations<VideoGroup> mGenerations = new FilteredPageTopUp.Generations<>();
+    /** NEWTUBE(fork): blocklist snapshot; results are pruned when it changes. */
+    private ContentFilter.FilterState mFilterState;
+    private boolean mResumed;
+    private final BlockedChannelData.BlockedChannelListener mBlockedChannelListener =
+            this::onBlockedChannelsChanged;
     /** onDestroy has begun: the presenter's teardown must not start another page. */
     private boolean mTornDown;
     /** Guards against the TextWatcher reacting to programmatic field changes. */
@@ -158,6 +165,11 @@ public class MobileSearchActivity extends MobileActivity
             showKeyboard();
             loadSearchTags("");
         });
+
+        // NEWTUBE(fork): blocklist changes made from a result's menu or Settings (both pause this
+        // screen, so onResume catches up through the snapshot).
+        mFilterState = ContentFilter.FilterState.capture(this);
+        BlockedChannelData.instance(this).addListener(mBlockedChannelListener);
 
         mPresenter = SearchPresenter.instance(this);
         mPresenter.setView(this);
@@ -596,10 +608,12 @@ public class MobileSearchActivity extends MobileActivity
     @Override
     protected void onResume() {
         super.onResume();
+        mResumed = true;
 
         if (mPresenter != null) {
             mPresenter.onViewResumed();
         }
+        applyFilterChangesIfNeeded();
         // Last-resumed host wins: a video opened from these results minimizes back onto them.
         MiniPlayerBridge.registerMiniHost(this);
         if (mMiniPlayer != null) {
@@ -609,6 +623,7 @@ public class MobileSearchActivity extends MobileActivity
 
     @Override
     protected void onPause() {
+        mResumed = false;
         // Free the mini bar's video surface whenever this screen leaves the foreground - the
         // playback activity may be about to re-claim it (expand / new video).
         // NEWTUBE(motion): a docked card stays up frozen until the player covers it.
@@ -633,6 +648,7 @@ public class MobileSearchActivity extends MobileActivity
     @Override
     protected void onDestroy() {
         MiniPlayerBridge.unregisterMiniHost(this);
+        BlockedChannelData.instance(this).removeListener(mBlockedChannelListener);
         mTornDown = true; // NEWTUBE(shorts): the teardown's spinner-off must not page on
 
         if (mPresenter != null && mPresenter.getView() == this) {
@@ -707,8 +723,9 @@ public class MobileSearchActivity extends MobileActivity
 
         runOnUiThread(() -> {
             int incoming = group.getVideos() != null ? group.getVideos().size() : 0;
-            List<Video> shown = ShortsFilter.withoutShorts(group.getVideos()); // NEWTUBE(shorts)
-            int shortsHidden = incoming - (shown != null ? shown.size() : 0);
+            List<Video> visible = ShortsFilter.withoutShorts(group.getVideos()); // NEWTUBE(shorts)
+            List<Video> shown = ContentFilter.withoutBlocked(this, visible); // NEWTUBE(fork)
+            int dropped = incoming - (shown != null ? shown.size() : 0);
             if (group.getAction() != VideoGroup.ACTION_REMOVE && group.getAction() != VideoGroup.ACTION_SYNC) {
                 if (!mGenerations.accept(group)) {
                     // NEWTUBE(shorts): a page of an earlier query, landing after this one began.
@@ -721,7 +738,7 @@ public class MobileSearchActivity extends MobileActivity
                 if (!containsSame(mResultGroups, group)) {
                     mResultGroups.add(group);
                 }
-                mTopUp.onPageLanded(shortsHidden);
+                mTopUp.onPageLanded(dropped);
             }
             switch (group.getAction()) {
                 case VideoGroup.ACTION_REPLACE:
@@ -739,6 +756,13 @@ public class MobileSearchActivity extends MobileActivity
                     // NEWTUBE(#45): a SYNC item was mutated in place (Original titles, DeArrow),
                     // so submitList() sees the same objects and never rebinds - rebind it here.
                     mAdapter.refreshItems(group.getVideos());
+                    // NEWTUBE(fork): the sync can carry a title/author that the blocklist now
+                    // matches (or a channel blocked while this screen was covered).
+                    for (int i = mVideos.size() - 1; i >= 0; i--) {
+                        if (ContentFilter.isBlocked(this, mVideos.get(i))) {
+                            mVideos.remove(i);
+                        }
+                    }
                     break;
                 case VideoGroup.ACTION_APPEND:
                 default:
@@ -753,12 +777,40 @@ public class MobileSearchActivity extends MobileActivity
             mAdapter.submitList(new ArrayList<>(mVideos));
             NetPath.log("search-results sid=" + mSubmitSequence
                     + " action=" + group.getAction() + " incoming=" + incoming
-                    + " shortsHidden=" + shortsHidden + " total=" + mVideos.size());
+                    + " blockedHidden=" + dropped + " total=" + mVideos.size());
             if (!mVideos.isEmpty()) {
                 mSearchMessage.setVisibility(View.GONE);
                 setSkeletonVisible(false);
             }
         });
+    }
+
+    private void onBlockedChannelsChanged() {
+        runOnUiThread(() -> {
+            if (mResumed) {
+                applyFilterChangesIfNeeded();
+            }
+        });
+    }
+
+    private void applyFilterChangesIfNeeded() {
+        ContentFilter.FilterState current = ContentFilter.FilterState.capture(this);
+        ContentFilter.FilterState previous = mFilterState;
+        mFilterState = current;
+        if (previous == null || current.sameAs(previous)) {
+            return;
+        }
+        boolean removed = false;
+        for (int i = mVideos.size() - 1; i >= 0; i--) {
+            if (ContentFilter.isBlocked(this, mVideos.get(i))) {
+                mVideos.remove(i);
+                removed = true;
+            }
+        }
+        if (removed) {
+            mLastPaginationTriggerCount = -1;
+            mAdapter.submitList(new ArrayList<>(mVideos));
+        }
     }
 
     private void appendNew(List<Video> videos) {

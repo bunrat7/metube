@@ -1,5 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <color name="mobile_sleep_slider_active">#FFF2F2F2</color>
+    <color name="mobile_sleep_slider_inactive">#55FFFFFF</color>
+    <color name="mobile_sleep_slider_label_bg">#FFF2F2F2</color>
+    <color name="mobile_sleep_slider_label_text">#FF111111</color>
     <!-- NEWTUBE(theme): the dark palette - exactly the values the app shipped before the Theme
          setting, moved here from values/ (which now holds the light ones). Only the colours that
          differ between the themes are listed; see values/colors_mobile.xml for what they're for. -->

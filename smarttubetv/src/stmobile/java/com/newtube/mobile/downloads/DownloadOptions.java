@@ -61,6 +61,53 @@ public final class DownloadOptions {
     }
 
     /**
+     * Picks the option for a playlist download profile: audio-only takes the audio row; video
+     * takes the tallest rung at or below {@code preferredHeight} (or the tallest of all when
+     * {@code preferredHeight <= 0}), and only falls back to the smallest rung above it when the
+     * video has no rung at or below the requested height.
+     */
+    @Nullable
+    public static DownloadOption selectForProfile(@Nullable List<DownloadOption> options, int kind,
+                                                  int preferredHeight) {
+        if (options == null) {
+            return null;
+        }
+        if (kind == DownloadOption.KIND_AUDIO) {
+            for (DownloadOption option : options) {
+                if (option.isAudioOnly()) {
+                    return option;
+                }
+            }
+            return null;
+        }
+        DownloadOption tallest = null;
+        DownloadOption highestBelow = null;
+        DownloadOption lowestAbove = null;
+        for (DownloadOption option : options) {
+            if (option.isAudioOnly()) {
+                continue;
+            }
+            if (tallest == null || option.height > tallest.height) {
+                tallest = option;
+            }
+            if (preferredHeight <= 0) {
+                continue;
+            }
+            if (option.height <= preferredHeight) {
+                if (highestBelow == null || option.height > highestBelow.height) {
+                    highestBelow = option;
+                }
+            } else if (lowestAbove == null || option.height < lowestAbove.height) {
+                lowestAbove = option;
+            }
+        }
+        if (preferredHeight <= 0) {
+            return tallest;
+        }
+        return highestBelow != null ? highestBelow : lowestAbove;
+    }
+
+    /**
      * Best AAC track of the original language. Every language variant of a dubbed video shares
      * the same itag (140), so the variant is recognized the way YouTube tags its URL:
      * {@code xtags=acont=original:lang=en} (surfaced by {@link MediaFormat#getLanguage()} as

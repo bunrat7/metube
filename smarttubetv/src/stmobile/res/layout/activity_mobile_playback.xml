@@ -124,12 +124,15 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_gravity="top"
+                    android:layout_marginTop="4dp"
                     android:ellipsize="end"
+                    android:gravity="center_vertical"
                     android:maxLines="2"
+                    android:minHeight="@dimen/mobile_player_icon_button"
                     android:paddingStart="56dp"
-                    android:paddingTop="12dp"
+                    android:paddingTop="0dp"
                     android:paddingEnd="148dp"
-                    android:paddingBottom="12dp"
+                    android:paddingBottom="0dp"
                     android:shadowColor="#80000000"
                     android:shadowDx="0"
                     android:shadowDy="1"
@@ -139,9 +142,9 @@
                     android:textStyle="bold"
                     tools:text="Video title goes here and may wrap onto a second line" />
 
-                <!-- Top-right player options, YouTube-style trio: Cast, Subtitles/CC, and the
-                     gear. Everything else (quality, speed, PiP, the long tail) lives one level
-                     down in the gear's bottom sheet (openPlayerMenu). -->
+                <!-- Top-right player options. Default order: sleep timer, CC, gear (cast is
+                     hidden by default and still sits in the row when enabled); the order and
+                     visibility can be edited from Settings -> Player top icons. -->
                 <LinearLayout
                     android:id="@+id/mobile_player_options"
                     android:layout_width="wrap_content"
@@ -150,6 +153,29 @@
                     android:layout_marginTop="4dp"
                     android:gravity="center_vertical"
                     android:orientation="horizontal">
+
+                    <!-- NEWTUBE(issue #178): top-bar sleep-timer button. -->
+                    <ImageButton
+                        android:id="@+id/mobile_player_sleep"
+                        android:layout_width="@dimen/mobile_player_icon_button"
+                        android:layout_height="@dimen/mobile_player_icon_button"
+                        android:background="?attr/selectableItemBackgroundBorderless"
+                        android:contentDescription="@string/mobile_sleep_button"
+                        android:padding="12dp"
+                        android:scaleType="fitCenter"
+                        android:src="@drawable/ic_player_sleep"
+                        android:tint="@color/mobile_player_on_video" />
+
+                    <!-- Subtitles / CC: 10% larger glyph (26.4dp drawable inside 48dp target). -->
+                    <ImageButton
+                        android:id="@+id/mobile_player_subtitles"
+                        android:layout_width="@dimen/mobile_player_icon_button"
+                        android:layout_height="@dimen/mobile_player_icon_button"
+                        android:background="?attr/selectableItemBackgroundBorderless"
+                        android:contentDescription="@string/mobile_player_subtitles"
+                        android:padding="10.8dp"
+                        android:scaleType="fitCenter"
+                        android:src="@drawable/ic_player_cc_off" />
 
                     <!-- Cast picker (casting wave): lists DIAL-discovered TVs + paired screens.
                          Route B only for now; see com.newtube.mobile.casting. -->
@@ -162,27 +188,6 @@
                         android:padding="12dp"
                         android:scaleType="fitCenter"
                         android:src="@drawable/ic_mobile_cast"
-                        android:tint="@color/mobile_player_on_video" />
-
-                    <ImageButton
-                        android:id="@+id/mobile_player_subtitles"
-                        android:layout_width="@dimen/mobile_player_icon_button"
-                        android:layout_height="@dimen/mobile_player_icon_button"
-                        android:background="?attr/selectableItemBackgroundBorderless"
-                        android:contentDescription="@string/mobile_player_subtitles"
-                        android:padding="12dp"
-                        android:scaleType="fitCenter"
-                        android:src="@drawable/ic_player_cc_off" />
-
-                    <ImageButton
-                        android:id="@+id/mobile_player_sleep"
-                        android:layout_width="@dimen/mobile_player_icon_button"
-                        android:layout_height="@dimen/mobile_player_icon_button"
-                        android:background="?attr/selectableItemBackgroundBorderless"
-                        android:contentDescription="@string/mobile_sleep_button"
-                        android:padding="12dp"
-                        android:scaleType="fitCenter"
-                        android:src="@drawable/ic_player_sleep"
                         android:tint="@color/mobile_player_on_video" />
 
                     <!-- Gear: opens the player-options bottom sheet (quality / speed / PiP up

@@ -330,12 +330,13 @@ public final class Video {
     }
 
     public CharSequence getSecondTitle() {
-        return secondTitle;
+        return com.liskovsoft.smartyoutubetv2.common.utils.DisplayText.fixMillions(secondTitle);
     }
 
     public CharSequence getSecondTitleFull() {
         // Don't sync future translation because of not precise info
-        return metadataSecondTitle != null && !isUpcoming ? metadataSecondTitle : secondTitle;
+        return com.liskovsoft.smartyoutubetv2.common.utils.DisplayText.fixMillions(
+                metadataSecondTitle != null && !isUpcoming ? metadataSecondTitle : secondTitle);
     }
 
     public String getPlaylistId() {
@@ -813,7 +814,7 @@ public final class Video {
         isSubscribed = metadata.isSubscribed();
         likeCount = metadata.getLikeCount();
         dislikeCount = metadata.getDislikeCount();
-        subscriberCount = metadata.getSubscriberCount();
+        subscriberCount = com.liskovsoft.smartyoutubetv2.common.utils.DisplayText.fixMillions(metadata.getSubscriberCount());
         notificationStates = metadata.getNotificationStates();
         author = metadata.getAuthor();
         durationMs = metadata.getDurationMs();

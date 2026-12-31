@@ -10,6 +10,7 @@ import com.liskovsoft.mediaserviceinterfaces.data.CommentGroup;
 import com.liskovsoft.mediaserviceinterfaces.data.CommentItem;
 import com.liskovsoft.mediaserviceinterfaces.data.MediaItemMetadata;
 import com.liskovsoft.smartyoutubetv2.common.prefs.GeneralData;
+import com.liskovsoft.smartyoutubetv2.common.prefs.PlayerTweaksData;
 import com.liskovsoft.youtubeapi.service.YouTubeMediaItemService;
 import com.liskovsoft.youtubeapi.service.YouTubeServiceManager;
 import com.newtube.mobile.prefs.MeTubePrefs;
@@ -47,7 +48,8 @@ final class DownloadExtrasFetcher {
     static boolean needed(Context context) {
         MeTubePrefs prefs = MeTubePrefs.instance(context);
         return prefs.isDownloadLikesEnabled() || prefs.isDownloadChannelIconEnabled()
-                || prefs.isDownloadCommentsEnabled();
+                || prefs.isDownloadCommentsEnabled()
+                || PlayerTweaksData.instance(context).isReturnYouTubeDislikeEnabled();
     }
 
     /** Background fetch; the callback runs on the caller's thread (post it yourself if needed). */
@@ -75,7 +77,11 @@ final class DownloadExtrasFetcher {
             extras.description = metadata.getDescription();
             extras.subscriberCount = metadata.getSubscriberCount();
 
-            if (prefs.isDownloadLikesEnabled()) {
+            // The dislike count comes from Return YouTube Dislike (or the metadata estimate) and
+            // must be available offline whenever that setting is on, even if the broader "Save
+            // likes and dislikes" toggle is off.
+            if (prefs.isDownloadLikesEnabled()
+                    || PlayerTweaksData.instance(context).isReturnYouTubeDislikeEnabled()) {
                 extras.likeCount = metadata.getLikeCount();
                 extras.dislikeCount = metadata.getDislikeCount();
             }

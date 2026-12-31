@@ -40,6 +40,7 @@ public final class SettingsPages {
     public static final String FEEDS = "feeds";
     public static final String FEEDS_TABS = "feeds_tabs";
     public static final String FEEDS_HIDDEN = "feeds_hidden";
+    public static final String FEEDS_BLOCKLIST = "feeds_blocklist";
     public static final String FEEDS_MENU = "feeds_menu";
     public static final String PRIVACY = "privacy";
     public static final String DOWNLOADS = "downloads";
@@ -78,6 +79,8 @@ public final class SettingsPages {
                 return AppPages.tabs(context);
             case FEEDS_HIDDEN:
                 return AppPages.hidden(context);
+            case FEEDS_BLOCKLIST:
+                return AppPages.blockList(context);
             case FEEDS_MENU:
                 return AppPages.videoMenu(context);
             case PRIVACY:
@@ -133,14 +136,6 @@ public final class SettingsPages {
         rows.add(SettingsRow.header(context.getString(R.string.mobile_settings_group_video)));
         rows.add(SettingsRow.page(R.drawable.ic_settings_playback, context.getString(R.string.mobile_settings_playback),
                 context.getString(R.string.mobile_settings_playback_summary), PLAYBACK));
-        rows.add(SettingsRow.page(R.drawable.ic_settings_quality, context.getString(R.string.mobile_settings_quality),
-                null, QUALITY).summary(() -> PlayerPages.qualitySummary(context)));
-        rows.add(SettingsRow.page(R.drawable.ic_settings_captions, context.getString(R.string.mobile_settings_captions),
-                context.getString(R.string.mobile_settings_captions_summary), CAPTIONS));
-        rows.add(SettingsRow.page(R.drawable.ic_settings_sponsorblock, context.getString(R.string.content_block_provider),
-                null, SPONSORBLOCK).summary(() -> PlayerPages.sponsorBlockSummary(context)));
-        rows.add(SettingsRow.page(R.drawable.ic_settings_dearrow, context.getString(R.string.dearrow_provider),
-                null, DEARROW).summary(() -> PlayerPages.deArrowSummary(context)));
 
         rows.add(SettingsRow.header(context.getString(R.string.mobile_settings_group_other)));
         rows.add(SettingsRow.page(R.drawable.ic_settings_backup, context.getString(R.string.mobile_settings_backup),

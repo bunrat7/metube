@@ -241,6 +241,48 @@ public class DownloadOptionsTest {
     }
 
     @Test
+    public void playlistProfileSelectsBestCappedAndFallbackRungs() {
+        List<MediaFormat> adaptive = Arrays.asList(
+                FakeMediaFormat.video("134", 360, 400_000, 20_000_000),
+                FakeMediaFormat.video("137", 1080, 2_500_000, 120_000_000),
+                FakeMediaFormat.video("136", 720, 1_200_000, 60_000_000),
+                AAC);
+        List<DownloadOption> options = DownloadOptions.build(adaptive, null);
+
+        // Best available is the tallest rung.
+        assertSame(options.get(0), DownloadOptions.selectForProfile(
+                options, DownloadOption.KIND_VIDEO, 0));
+        // Capped profiles take the tallest rung at or below the requested height.
+        assertSame(options.get(0), DownloadOptions.selectForProfile(
+                options, DownloadOption.KIND_VIDEO, 1080));
+        assertSame(options.get(1), DownloadOptions.selectForProfile(
+                options, DownloadOption.KIND_VIDEO, 720));
+        assertSame(options.get(2), DownloadOptions.selectForProfile(
+                options, DownloadOption.KIND_VIDEO, 480));
+        assertSame(options.get(2), DownloadOptions.selectForProfile(
+                options, DownloadOption.KIND_VIDEO, 360));
+        // No rung at or below: fall back to the smallest rung above, not the tallest.
+        assertSame(options.get(2), DownloadOptions.selectForProfile(
+                options, DownloadOption.KIND_VIDEO, 240));
+        // Audio-only takes the audio row and ignores the height.
+        assertSame(options.get(3), DownloadOptions.selectForProfile(
+                options, DownloadOption.KIND_AUDIO, 1080));
+    }
+
+    @Test
+    public void playlistProfileHandlesMissingRows() {
+        assertNull(DownloadOptions.selectForProfile(null, DownloadOption.KIND_VIDEO, 0));
+        assertNull(DownloadOptions.selectForProfile(Collections.emptyList(),
+                DownloadOption.KIND_VIDEO, 720));
+        List<MediaFormat> onlyAudio = Collections.singletonList(AAC);
+        List<DownloadOption> audioOptions = DownloadOptions.build(onlyAudio, null);
+        assertSame(audioOptions.get(0), DownloadOptions.selectForProfile(
+                audioOptions, DownloadOption.KIND_AUDIO, 0));
+        assertNull(DownloadOptions.selectForProfile(audioOptions,
+                DownloadOption.KIND_VIDEO, 720));
+    }
+
+    @Test
     public void formatsBytesLikeTheFileManager() {
         assertEquals("", DownloadOptions.formatBytes(-1));
         assertEquals("512 B", DownloadOptions.formatBytes(512));

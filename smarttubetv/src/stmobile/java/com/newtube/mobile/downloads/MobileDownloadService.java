@@ -55,6 +55,15 @@ public final class MobileDownloadService extends Service {
         start(context);
     }
 
+    /** Adds a whole playlist's items in list order; the queue drains them in that order. */
+    public static void enqueueAll(Context context, java.util.List<DownloadItem> items) {
+        if (items == null || items.isEmpty()) {
+            return;
+        }
+        DownloadRegistry.instance(context).addAll(items);
+        start(context);
+    }
+
     /** Re-runs a failed item (part files, if any, resume where they stopped). */
     public static void retry(Context context, DownloadItem item) {
         item.state = DownloadItem.STATE_QUEUED;
@@ -71,6 +80,7 @@ public final class MobileDownloadService extends Service {
     public static void cancel(Context context, DownloadItem item) {
         item.cancelRequested = true;
         if (item.state == DownloadItem.STATE_QUEUED) {
+            PartialPlayback.requestCleanup(context, item.id);
             DownloadRegistry.instance(context).remove(item);
         }
     }

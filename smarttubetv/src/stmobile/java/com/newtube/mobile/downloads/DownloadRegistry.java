@@ -159,6 +159,16 @@ public final class DownloadRegistry {
         notifyChanged();
     }
 
+    public void addAll(List<DownloadItem> items) {
+        if (items == null || items.isEmpty()) {
+            return;
+        }
+        synchronized (this) {
+            mItems.addAll(items);
+        }
+        notifyChanged();
+    }
+
     public void remove(DownloadItem item) {
         synchronized (this) {
             mItems.remove(item);
@@ -222,6 +232,11 @@ public final class DownloadRegistry {
                     // Interrupted by a process death: nothing is running it any more.
                     item.state = DownloadItem.STATE_FAILED;
                     item.error = null;
+                }
+                if (item.state == DownloadItem.STATE_DONE) {
+                    // A finished download whose partial-preview cleanup was missed before the
+                    // process died: the output file is the source of truth now.
+                    PartialDownloadHub.deleteParts(mContext, item.id);
                 }
                 mItems.add(item);
             }

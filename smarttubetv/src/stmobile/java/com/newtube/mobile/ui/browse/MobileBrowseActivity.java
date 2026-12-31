@@ -51,6 +51,7 @@ import com.liskovsoft.smartyoutubetv2.common.app.presenters.YTSignInPresenter;
 import com.liskovsoft.smartyoutubetv2.common.app.presenters.settings.AccountSettingsPresenter;
 import com.liskovsoft.smartyoutubetv2.common.app.views.BrowseView;
 import com.liskovsoft.smartyoutubetv2.common.misc.MediaServiceManager;
+import com.liskovsoft.smartyoutubetv2.common.prefs.BlockedChannelData;
 import com.liskovsoft.smartyoutubetv2.common.utils.Utils;
 import com.liskovsoft.smartyoutubetv2.tv.R;
 import com.liskovsoft.smartyoutubetv2.common.misc.VideoDownloads;
@@ -58,11 +59,13 @@ import com.newtube.mobile.downloads.DownloadItem;
 import com.newtube.mobile.downloads.DownloadMenu;
 import com.newtube.mobile.downloads.DownloadRegistry;
 import com.newtube.mobile.downloads.DownloadsBridge;
+import com.newtube.mobile.downloads.PartialDownloadHub;
 import com.newtube.mobile.SessionWarmup;
 import com.newtube.mobile.casting.CastPickerLauncher;
 import com.newtube.mobile.casting.CastSessionManager;
 import com.newtube.mobile.casting.CastTarget;
 import com.newtube.mobile.casting.CastVolumeKeys;
+import com.newtube.mobile.ui.common.ContentFilter;
 import com.newtube.mobile.ui.common.FeedCache;
 import com.newtube.mobile.ui.common.FeedSwapWarmup;
 import com.newtube.mobile.ui.common.FrameGate;
@@ -218,6 +221,10 @@ public class MobileBrowseActivity extends MobileActivity
     private final List<Video> mCurrentVideos = new ArrayList<>();
     private int mCurrentSectionId = -1;
     private boolean mProgressShowing;
+    private boolean mResumed;
+    private ContentFilter.FilterState mFilterState;
+    private final BlockedChannelData.BlockedChannelListener mBlockedChannelListener =
+            this::onBlockedChannelsChanged;
     private boolean mSuppressNavCallback;
     private int mLastPaginationTriggerCount = -1;
     private int mLastNearEndTriggerCount = -1;
@@ -277,6 +284,11 @@ public class MobileBrowseActivity extends MobileActivity
         // while it is the section on screen; see onDownloadsChanged.
         DownloadRegistry.instance(this).addListener(mDownloadsListener);
         handleOpenDownloads(getIntent());
+
+        // NEWTUBE(fork): feed blocklist / watched-mode changes made from Settings or the menu
+        // (Browse is paused while either is open, so onResume catches up through the snapshot).
+        mFilterState = ContentFilter.FilterState.capture(this);
+        BlockedChannelData.instance(this).addListener(mBlockedChannelListener);
 
         // NEWTUBE(update-flow): a known update puts a dot on the You tab and a row at the top of
         // its list; the first launch after an update says so (once the feed has had its moment).
@@ -1385,13 +1397,16 @@ public class MobileBrowseActivity extends MobileActivity
             return;
         }
 
-        // NEWTUBE(downloads): a card that is still downloading (or failed) has no file to play
-        // yet - its tap opens the download's own menu (cancel / retry / delete). A finished one
-        // carries its local file and goes through the ordinary play route below.
+        // NEWTUBE(downloads): a card that is still downloading (or failed) with no playable bytes
+        // yet opens the download's own menu (cancel / retry / delete). One that has started
+        // fetching plays from its growing part files through the ordinary local-play route below.
         DownloadItem download = DownloadsBridge.instance(this).itemFor(video);
         if (download != null && !download.isDone()) {
-            DownloadMenu.show(this, download);
-            return;
+            if (!PartialDownloadHub.isPlayable(this, download)) {
+                DownloadMenu.show(this, download);
+                return;
+            }
+            video.localUri = PartialDownloadHub.partialUri(download.id);
         }
 
         mPresenter.onVideoItemSelected(video);
@@ -1432,6 +1447,56 @@ public class MobileBrowseActivity extends MobileActivity
 
     private void syncChannelAvatars() {
         mAdapter.setChannelAvatars(showsChannelAvatars(mCurrentSectionId) ? this::onChannelAvatarClicked : null);
+        syncWatchedDim();
+    }
+
+    private void syncWatchedDim() {
+        mAdapter.setDimWatched(ContentFilter.isWatchedDimEnabled(this, mCurrentSectionId));
+    }
+
+    private void onBlockedChannelsChanged() {
+        runOnUiThread(() -> {
+            if (mResumed) {
+                applyFilterChangesIfNeeded();
+            }
+        });
+    }
+
+    /**
+     * NEWTUBE(fork): reconciles the visible grid and FeedCache with the blocklist / watched-mode
+     * prefs after they changed (a block or unblock from the card menu, or a return from
+     * Settings). While Browse is paused the listener is skipped and onResume catches up here.
+     */
+    private void applyFilterChangesIfNeeded() {
+        ContentFilter.FilterState current = ContentFilter.FilterState.capture(this);
+        ContentFilter.FilterState previous = mFilterState;
+        mFilterState = current;
+        if (previous == null || current.sameAs(previous)) {
+            return;
+        }
+        if (current.showsMoreAnywhere(previous)) {
+            // An unblock / leaving Hide can surface items the caches never kept.
+            FeedCache.clear();
+        }
+        boolean pruned = false;
+        for (int i = mCurrentVideos.size() - 1; i >= 0; i--) {
+            if (!isVisibleFeedItem(mCurrentVideos.get(i))) {
+                mCurrentVideos.remove(i);
+                pruned = true;
+            }
+        }
+        if (pruned) {
+            mLastPaginationTriggerCount = -1;
+            mLastNearEndTriggerCount = -1;
+            submitGrid();
+            if (!isDownloadsSectionShowing()) {
+                FeedCache.put(mCurrentSectionId, mCurrentVideos);
+            }
+        }
+        syncWatchedDim();
+        if (current.showsMoreIn(mCurrentSectionId, previous) && mPresenter != null) {
+            mPresenter.refresh(false);
+        }
     }
 
     /** The loading skeleton's avatar circles, where the cards will have avatars. */
@@ -1858,10 +1923,12 @@ public class MobileBrowseActivity extends MobileActivity
     @Override
     protected void onResume() {
         super.onResume();
+        mResumed = true;
 
         if (mPresenter != null) {
             mPresenter.onViewResumed();
         }
+        applyFilterChangesIfNeeded();
 
         updateAccountRow();
         getWindow().getDecorView().postDelayed(mUpdateCheckIfDue, UPDATE_CHECK_DELAY_MS);
@@ -1946,6 +2013,7 @@ public class MobileBrowseActivity extends MobileActivity
     @Override
     protected void onPause() {
         super.onPause();
+        mResumed = false;
 
         if (mPresenter != null) {
             mPresenter.onViewPaused();
@@ -2000,6 +2068,7 @@ public class MobileBrowseActivity extends MobileActivity
         mContentGrid.removeCallbacks(mRestoreItemAnimator);
         MiniPlayerBridge.unregisterMiniHost(this);
         DownloadRegistry.instance(this).removeListener(mDownloadsListener);
+        BlockedChannelData.instance(this).removeListener(mBlockedChannelListener);
         AppUpdates.instance(this).removeListener(mUpdatesListener);
         mBottomNav.removeCallbacks(mAnnounceUpdateInstalled);
 
@@ -2193,7 +2262,24 @@ public class MobileBrowseActivity extends MobileActivity
             // crowd-sourced titles/thumbnails actually reach the cards.
             if (group.getAction() == VideoGroup.ACTION_SYNC) {
                 syncVideos(group.getVideos());
-                mAdapter.refreshItems(group.getVideos());
+                boolean pruned = false;
+                for (int i = mCurrentVideos.size() - 1; i >= 0; i--) {
+                    if (!isVisibleFeedItem(mCurrentVideos.get(i))) {
+                        mCurrentVideos.remove(i);
+                        pruned = true;
+                    }
+                }
+                if (pruned) {
+                    mLastPaginationTriggerCount = -1;
+                    mLastNearEndTriggerCount = -1;
+                    submitGrid();
+                    if (!isDownloadsSectionShowing()) {
+                        FeedCache.put(mCurrentSectionId, mCurrentVideos);
+                    }
+                } else {
+                    mAdapter.refreshItems(group.getVideos());
+                }
+                syncWatchedDim();
                 return;
             }
 
@@ -2215,6 +2301,15 @@ public class MobileBrowseActivity extends MobileActivity
                     if (emptyReplace && FeedSwapWarmup.keepScreenOnClear(mAwaitingFreshContent, swapPending)) {
                         // The presenter's clear-before-load. The grid is painting a FeedCache
                         // snapshot - keep it on screen; the fresh result replaces it below.
+                        return;
+                    }
+                    if (emptyReplace && !mCurrentVideos.isEmpty()) {
+                        // NEWTUBE(refresh): a pull-to-refresh (or menu refresh) over cards that are
+                        // already on screen. The presenter's clear-before-load used to blank the
+                        // grid behind the skeleton for the whole refetch. Keep the visible cards
+                        // and let the first fresh group swap them out through the warm swap path.
+                        cancelFeedSwap();
+                        mAwaitingFreshContent = true;
                         return;
                     }
                     staleSwap = mAwaitingFreshContent;
@@ -2255,6 +2350,7 @@ public class MobileBrowseActivity extends MobileActivity
             com.liskovsoft.smartyoutubetv2.common.misc.NetPath.log("feed-grid section=" + mCurrentSectionId
                     + " action=" + group.getAction() + " in=" + (group.getVideos() != null ? group.getVideos().size() : 0)
                     + " size=" + mCurrentVideos.size());
+            syncWatchedDim();
             submitFeed(staleSwap);
             checkFeedRunway();
 
@@ -2495,7 +2591,7 @@ public class MobileBrowseActivity extends MobileActivity
      * has no Shorts, so none are shown in any section ({@link ShortsFilter}). Keep true playlists
      * (which use a similar service shape), and leave channel discovery to Search.
      */
-    private static List<Video> visibleFeedItems(List<Video> videos) {
+    private List<Video> visibleFeedItems(List<Video> videos) {
         List<Video> visible = new ArrayList<>();
         if (videos == null) {
             return visible;
@@ -2508,11 +2604,13 @@ public class MobileBrowseActivity extends MobileActivity
         return visible;
     }
 
-    private static boolean isVisibleFeedItem(Video video) {
+    private boolean isVisibleFeedItem(Video video) {
         return video != null
                 && !ShortsFilter.isShort(video)
                 && (!video.isChannel() || video.isPlaylistAsChannel())
-                && !isSearchQueryTile(video);
+                && !isSearchQueryTile(video)
+                && !ContentFilter.isBlocked(this, video)
+                && !ContentFilter.isWatchedHidden(this, mCurrentSectionId, video);
     }
 
     /**

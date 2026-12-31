@@ -38,9 +38,21 @@ public final class WatchActionFeedback {
 
     /** "Added to Liked videos" / "Removed from Liked videos" / "You disliked..." / "Dislike removed", with Undo. */
     static void confirmRating(Activity activity, boolean like, boolean on, Runnable undo) {
-        int text = like
-                ? (on ? R.string.mobile_liked : R.string.mobile_like_removed)
-                : (on ? R.string.mobile_disliked : R.string.mobile_dislike_removed);
+        confirmRating(activity, like, on, undo, false);
+    }
+
+    /** Same, with the offline wording when the rating is queued for reconnection. */
+    static void confirmRating(Activity activity, boolean like, boolean on, Runnable undo, boolean queued) {
+        int text;
+        if (queued) {
+            text = like
+                    ? (on ? R.string.mobile_liked_offline : R.string.mobile_like_removed_offline)
+                    : (on ? R.string.mobile_disliked_offline : R.string.mobile_dislike_removed_offline);
+        } else {
+            text = like
+                    ? (on ? R.string.mobile_liked : R.string.mobile_like_removed)
+                    : (on ? R.string.mobile_disliked : R.string.mobile_dislike_removed);
+        }
         MobileSnackbar.show(activity, activity.getString(text), activity.getString(R.string.mobile_undo), undo);
     }
 

@@ -46,24 +46,25 @@ public class BlockedChannelData implements ProfileChangeListener {
 
         @Override
         public boolean equals(@Nullable Object obj) {
-            if (obj instanceof Channel) {
-                Channel channel = (Channel) obj;
+            if (this == obj) {
+                return true;
+            }
+            if (!(obj instanceof Channel)) {
+                return false;
+            }
+            Channel channel = (Channel) obj;
 
-                if (channelName != null && channel.channelName != null) {
-                    // The possible combinations:
-                    // <author_name1> and <author_name2>
-                    // <author_name1>, <author_name2>
-                    // <author_name1> and more...
-                    //return channelName.contains(channel.channelName) || channel.channelName.contains(channelName);
-                    return Helpers.equals(channelName, channel.channelName);
-                }
-
-                if (channelId != null && channel.channelId != null) {
-                    return Helpers.equals(channel, channel.channelId);
-                }
+            // Match by channel id when both sides have one, or by name (forgiving the case and
+            // surrounding spaces of names typed in Settings) when both sides have a name.
+            if (channelId != null && channel.channelId != null
+                    && Helpers.equals(channelId, channel.channelId)) {
+                return true;
+            }
+            if (channelName != null && channel.channelName != null) {
+                return channelName.trim().equalsIgnoreCase(channel.channelName.trim());
             }
 
-            return super.equals(obj);
+            return false;
         }
 
         @NonNull
@@ -166,6 +167,7 @@ public class BlockedChannelData implements ProfileChangeListener {
     public void clear() {
         mChannels.clear();
         persistState();
+        notifyListeners();
     }
 
     private synchronized void restoreState() {

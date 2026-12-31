@@ -93,8 +93,8 @@ public class PlayerTweaksData implements ProfileChangeListener {
     private int mScreenOffDimmingPercents;
     private boolean mIsUIAnimationsEnabled;
     private boolean mIsLikesCounterEnabled;
-    // NEWTUBE(ryd-opt-in): Return YouTube Dislike is a third-party host that learns every video
-    // you open, so asking it is opt-in (off by default); the likes counter above stays on.
+    // MeTube: Return YouTube Dislike is shown by default (can be turned off in Settings);
+    // the likes counter above stays on too.
     private boolean mIsReturnYouTubeDislikeEnabled;
     private boolean mIsChapterNotificationEnabled;
     private boolean mIsPlayerUiOnNextEnabled;
@@ -774,7 +774,7 @@ public class PlayerTweaksData implements ProfileChangeListener {
         mIsQuickSkipVideosAltEnabled = Helpers.parseBoolean(split, 58, false);
         mIsAudioTimeStretchingEnabled = Helpers.parseBoolean(split, 59, true);
         mIsQueueRespectsPlaybackMode = Helpers.parseBoolean(split, 60, false);
-        mIsReturnYouTubeDislikeEnabled = Helpers.parseBoolean(split, 61, false);
+        mIsReturnYouTubeDislikeEnabled = Helpers.parseBoolean(split, 61, true);
 
         updateDefaultValues();
     }

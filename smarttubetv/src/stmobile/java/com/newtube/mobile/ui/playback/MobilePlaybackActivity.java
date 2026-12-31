@@ -133,6 +133,7 @@ import com.newtube.mobile.downloads.DownloadMenu;
 import com.newtube.mobile.downloads.DownloadOption;
 import com.newtube.mobile.downloads.DownloadRegistry;
 import com.newtube.mobile.downloads.DownloadsBridge;
+import com.newtube.mobile.offline.OfflineActionQueue;
 import com.newtube.mobile.SessionWarmup;
 import com.newtube.mobile.ui.common.FrameGate;
 import com.newtube.mobile.ui.common.Haptics;
@@ -140,6 +141,7 @@ import com.newtube.mobile.ui.common.MagneticDrag;
 import com.newtube.mobile.ui.common.MobileActivity;
 import com.newtube.mobile.ui.common.MobileSheets;
 import com.newtube.mobile.ui.common.Motion;
+import com.newtube.mobile.ui.common.SubtitlePriority;
 import com.newtube.mobile.ui.common.ThemeMode;
 import com.newtube.mobile.ui.common.ThemeRefresh;
 import com.newtube.mobile.ui.dialog.MaxHeightRecyclerView;
@@ -327,6 +329,7 @@ public class MobilePlaybackActivity extends MobileActivity
     // competes with first-frame render: metadata arriving early is stashed here and applied when
     // the selected video's loading still lifts. Accessed on the UI thread only.
     private final WatchMetadataGate mWatchMetadataGate = new WatchMetadataGate();
+    @Nullable private Disposable mDeArrowFetch;
     private final DeferredPlaybackUi mRelatedRenderGate = new DeferredPlaybackUi();
     // Separate from the image hold: onStop and sheet openings cancel that hold, but must not strand
     // metadata when an unavailable stream never renders a frame. This one-shot survives onStop.
@@ -773,6 +776,42 @@ public class MobilePlaybackActivity extends MobileActivity
         });
     }
 
+    /**
+     * NEWTUBE(player-top-icons): reorder/show-hide the top-right buttons from prefs. Called on
+     * startup, on resume, and live from the draggable top-icon editor.
+     */
+    private void applyPlayerTopIcons() {
+        if (!(mOptionsRow instanceof ViewGroup)) {
+            return;
+        }
+        ViewGroup row = (ViewGroup) mOptionsRow;
+        MeTubePrefs prefs = MeTubePrefs.instance(this);
+        java.util.Map<String, View> views = new java.util.LinkedHashMap<>();
+        views.put(MeTubePrefs.TOP_ICON_SLEEP, mSleepButton);
+        views.put(MeTubePrefs.TOP_ICON_SUBTITLES, mSubtitlesButton);
+        views.put(MeTubePrefs.TOP_ICON_CAST, mCastButton);
+        views.put(MeTubePrefs.TOP_ICON_MORE, mMoreButton);
+        row.removeAllViews();
+        int visibleCount = 0;
+        for (String id : prefs.getPlayerTopIconOrder()) {
+            View button = views.get(id);
+            if (button == null) {
+                continue;
+            }
+            boolean visible = prefs.isPlayerTopIconVisible(id);
+            button.setVisibility(visible ? View.VISIBLE : View.GONE);
+            row.addView(button);
+            if (visible) {
+                visibleCount++;
+            }
+        }
+        if (mTitleView != null) {
+            int end = dp(8 + visibleCount * 48);
+            mTitleView.setPadding(mTitleView.getPaddingLeft(), mTitleView.getPaddingTop(),
+                    end, mTitleView.getPaddingBottom());
+        }
+    }
+
     private void setupControls() {
         mContainer.setSwipeListener(this);
         // Only let a swipe begin over the video box, so the watch content scrolls freely.
@@ -957,9 +996,6 @@ public class MobilePlaybackActivity extends MobileActivity
         // pending in the submodule - the picker degrades to browse-only with a toast on connect.
         if (mCastButton != null) {
             mCastButton.setOnClickListener(v -> openCastPicker());
-            // NEWTUBE(privacy): hiding the cast button is the fork default; Settings can show it.
-            mCastButton.setVisibility(MeTubePrefs.instance(this).isCastButtonHidden()
-                    ? View.GONE : View.VISIBLE);
         }
 
         // NEWTUBE(issue #178): the sleep timer, one tap from the player. Same sheet as the More row.
@@ -975,6 +1011,7 @@ public class MobilePlaybackActivity extends MobileActivity
             showCaptionsSheet();
             return true;
         });
+        applyPlayerTopIcons();
 
         mTimeBar.addListener(new TimeBar.OnScrubListener() {
             @Override
@@ -1492,6 +1529,7 @@ public class MobilePlaybackActivity extends MobileActivity
         PlayerTransitionBridge.LaunchSnapshot launch = PlayerTransitionBridge.take();
 
         mIsResumed = true;
+        applyPlayerTopIcons();
         if (mControlsVisible && !isPlayerSheetShown()) {
             // NEWTUBE(sheet-landscape): back from a picker screen (Repeat, Zoom...) that held the
             // controls up. It only paused this screen, so onStart's countdown does not run.
@@ -1500,6 +1538,7 @@ public class MobilePlaybackActivity extends MobileActivity
         // In the foreground again: auto-PiP behaves normally from here on.
         mSuppressAutoPip = false;
         mDismissDragActive = false;
+        boolean pipEntryAborted = mPipEnterPending;
         if (mPipEnterPending) {
             // NEWTUBE(menu-pip): resumed while a PiP entry is still pending (accepted, no mode
             // callback yet), so the entry was undone - an activity in PiP is paused, not resumed.
@@ -1517,6 +1556,11 @@ public class MobilePlaybackActivity extends MobileActivity
             SystemPipBridge.onPipEnded();
         }
         mPipEnterPending = false;
+        if (pipEntryAborted && mOpenSettingsAfterPipEnter) {
+            // PiP was refused or undone: still open Settings, just over the full player.
+            mOpenSettingsAfterPipEnter = false;
+            startActivity(com.newtube.mobile.ui.settings.MobileSettingsActivity.intent(this, null));
+        }
         updateSwipeBrightness(); // NEWTUBE(gestures): after an undone PiP entry is cleared above
         if (!mIsInPip && mTimeBar != null && mTimeBar.getVisibility() != View.VISIBLE) {
             // NEWTUBE(seek bar): PiP hid the bar (applyPipVideoOnlyLayout); an entry undone before
@@ -1763,6 +1807,7 @@ public class MobilePlaybackActivity extends MobileActivity
         SystemPipBridge.detach(this);
 
         RxHelper.disposeActions(mLiveChatAction);
+        RxHelper.disposeActions(mDeArrowFetch);
 
         // The only playback activity (singleInstance) is going away: no mini session can outlive it.
         MiniPlayerBridge.deactivate();
@@ -1817,6 +1862,13 @@ public class MobilePlaybackActivity extends MobileActivity
      * while pinned - font size, locale - gets no callback either, yet must still be restored.)
      */
     private boolean mPipStateStale;
+
+    /**
+     * NEWTUBE(pip-settings): the gear menu asked for Settings while the video keeps playing.
+     * The activity is opened only once PiP mode is actually in (onPictureInPictureModeChanged), in
+     * its own task, so the pinned window stays on screen above Settings.
+     */
+    private boolean mOpenSettingsAfterPipEnter;
 
     @Override
     protected void onUserLeaveHint() {
@@ -2561,6 +2613,40 @@ public class MobilePlaybackActivity extends MobileActivity
         }
     }
 
+    /**
+     * NEWTUBE(pip-settings): open Settings without stopping playback. The player shrinks into PiP
+     * first, then Settings starts in its own task; the pinned video stays visible and playing over
+     * Settings (and over system Settings, which is an ordinary other task). If PiP is unavailable
+     * or refused, Settings simply opens over the full player.
+     */
+    private void openSettingsWithPip() {
+        if (mIsInPip || mPipEnterPending) {
+            launchSettingsInOwnTask();
+            return;
+        }
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O
+                || !Helpers.isPictureInPictureSupported(this)) {
+            startActivity(com.newtube.mobile.ui.settings.MobileSettingsActivity.intent(this, null));
+            return;
+        }
+        boolean screenUnderPlayer = !isTaskRoot();
+        mOpenSettingsAfterPipEnter = true;
+        enterPipMode();
+        if (mPipEnterPending) {
+            SystemPipBridge.onMenuPipEntered(screenUnderPlayer);
+        } else {
+            // Refused before the request was accepted: clear and show Settings normally.
+            mOpenSettingsAfterPipEnter = false;
+            startActivity(com.newtube.mobile.ui.settings.MobileSettingsActivity.intent(this, null));
+        }
+    }
+
+    private void launchSettingsInOwnTask() {
+        Intent intent = com.newtube.mobile.ui.settings.MobileSettingsActivity.intent(this, null);
+        intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_MULTIPLE_TASK);
+        startActivity(intent);
+    }
+
     /** Enter PiP: shrink the video into a floating window that keeps playing, with a play/pause action. */
     private void enterPipMode() {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O
@@ -2873,7 +2959,12 @@ public class MobilePlaybackActivity extends MobileActivity
                 stopLiveChatStream();
             }
             updatePipActions();
+            if (mOpenSettingsAfterPipEnter) {
+                mOpenSettingsAfterPipEnter = false;
+                launchSettingsInOwnTask();
+            }
         } else {
+            mOpenSettingsAfterPipEnter = false;
             SystemPipBridge.onPipEnded();
             if (mExoPlayerController != null) {
                 mExoPlayerController.clearSmallWindowViewport("pip-exit");
@@ -3492,9 +3583,7 @@ public class MobilePlaybackActivity extends MobileActivity
     }
 
     private void showCastSnackbar(int messageRes) {
-        com.google.android.material.snackbar.Snackbar.make(
-                findViewById(android.R.id.content), messageRes,
-                com.google.android.material.snackbar.Snackbar.LENGTH_SHORT).show();
+        showShortSnackbar(getString(messageRes));
     }
 
     /**
@@ -4082,7 +4171,11 @@ public class MobilePlaybackActivity extends MobileActivity
         // reachable for power users deeper in that sheet.
         addMenuRow(content, sheet, R.drawable.ic_player_quality, R.string.mobile_player_quality,
                 currentQualityLabel(), true, this::showQualitySheet);
-        // Audio track, like YouTube: only on videos that ship more than one language (dubs).
+        // Captions: the native captions sheet (same target as long-pressing the overlay CC button).
+        addMenuRow(content, sheet, R.drawable.ic_player_cc, R.string.mobile_player_subtitles,
+                currentCaptionsLabel(), true, this::showCaptionsSheet);
+        // Audio language, directly under subtitles: only on videos that ship more than one
+        // language (dubs). A pick still applies to this video only (issues #52/#53).
         List<AudioTrackChoices.Choice> audioChoices = audioTrackChoices();
         if (audioChoices.size() > 1) {
             AudioTrackChoices.Choice playing = AudioTrackChoices.selected(audioChoices);
@@ -4090,9 +4183,6 @@ public class MobilePlaybackActivity extends MobileActivity
                     R.string.mobile_player_audio_track, playing != null ? playing.label : null,
                     true, this::showAudioTrackSheet);
         }
-        // Captions: the native captions sheet (same target as long-pressing the overlay CC button).
-        addMenuRow(content, sheet, R.drawable.ic_player_cc, R.string.mobile_player_subtitles,
-                currentCaptionsLabel(), true, this::showCaptionsSheet);
         // Speed: the native preset sheet; the exhaustive TV dialog nests behind its "More speeds".
         addMenuRow(content, sheet, R.drawable.ic_player_speed, R.string.mobile_player_speed,
                 currentSpeedLabel(), true, this::showSpeedSheet);
@@ -4100,6 +4190,9 @@ public class MobilePlaybackActivity extends MobileActivity
             addMenuRow(content, sheet, R.drawable.ic_player_pip, R.string.mobile_player_pip,
                     null, false, this::enterPipFromMenu);
         }
+        // Settings while the video keeps playing in Picture-in-picture, floating above Settings.
+        addMenuRow(content, sheet, R.drawable.ic_mobile_settings, R.string.mobile_player_settings,
+                null, true, this::openSettingsWithPip);
         addMenuRow(content, sheet, R.drawable.ic_mobile_settings, R.string.mobile_menu_more,
                 null, true, this::openPlayerMoreMenu);
 
@@ -4131,9 +4224,10 @@ public class MobilePlaybackActivity extends MobileActivity
     }
 
     /**
-     * NEWTUBE(issue #178): the sleep-timer sheet. A duration slider with a live "pause after"
-     * label, then Start, End of video and (when running) Turn off. The slider remembers its last
-     * value so tomorrow's timer starts where tonight's did.
+     * NEWTUBE(issue #178): the sleep-timer sheet. Before a timer is set, a light/white duration
+     * slider with a floating value popup, then Start / End of video. Once a timed timer is
+     * running, the setup controls become a centered live countdown above a horizontal draining
+     * bar, with End of video and Turn off below. The slider remembers its last value.
      */
     private void showSleepTimerSheet() {
         PlayerData playerData = PlayerData.instance(this);
@@ -4146,10 +4240,16 @@ public class MobilePlaybackActivity extends MobileActivity
         TextView status = content.findViewById(R.id.sleep_timer_status);
         com.google.android.material.slider.Slider slider =
                 content.findViewById(R.id.sleep_timer_slider);
+        View setup = content.findViewById(R.id.sleep_timer_setup);
+        View active = content.findViewById(R.id.sleep_timer_active);
+        TextView activeText = content.findViewById(R.id.sleep_timer_active_text);
+        ProgressBar drain = content.findViewById(R.id.sleep_timer_drain);
         LinearLayout list = content.findViewById(R.id.sleep_timer_list);
 
         int startMinutes = Math.max(5, Math.min(120, prefs.getSleepTimerLastMinutes()));
         slider.setValue(startMinutes);
+        slider.setLabelFormatter(value -> getString(R.string.mobile_sleep_minutes,
+                Math.round(value)));
         updateSleepStatus(status, (int) slider.getValue());
         slider.addOnChangeListener((s, value, fromUser) -> {
             if (fromUser) {
@@ -4157,14 +4257,50 @@ public class MobilePlaybackActivity extends MobileActivity
             }
         });
 
-        addQualityRow(list, getString(R.string.mobile_sleep_start), false, () -> {
-            int minutes = (int) slider.getValue();
-            prefs.setSleepTimerLastMinutes(minutes);
-            playerData.startSleepTimer(minutes);
-            MessageHelpers.showMessage(this,
-                    getString(R.string.mobile_sleep_started, minutes));
-            dialog.dismiss();
-        });
+        final long durationMs = playerData.getSleepTimerDurationMs();
+        final long initialRemainingMs = playerData.getSleepTimerRemainingMs();
+        final boolean timedActive = !playerData.isSleepTimerAtVideoEnd()
+                && durationMs > 0 && initialRemainingMs > 0;
+        if (timedActive) {
+            setup.setVisibility(View.GONE);
+            active.setVisibility(View.VISIBLE);
+            final boolean[] alive = {true};
+            final Runnable[] tick = new Runnable[1];
+            tick[0] = () -> {
+                if (!alive[0]) {
+                    return;
+                }
+                long remaining = playerData.getSleepTimerRemainingMs();
+                long total = Math.max(1, playerData.getSleepTimerDurationMs());
+                activeText.setText(formatSleepCountdown(remaining));
+                if (drain != null) {
+                    drain.setProgress((int) Math.max(0, Math.min(1000,
+                            Math.round(remaining * 1000d / total))));
+                }
+                if (remaining > 0) {
+                    content.postDelayed(tick[0], 500);
+                }
+            };
+            content.post(tick[0]);
+            dialog.setOnDismissListener(d -> {
+                alive[0] = false;
+                if (tick[0] != null) {
+                    content.removeCallbacks(tick[0]);
+                }
+            });
+        } else {
+            setup.setVisibility(View.VISIBLE);
+            active.setVisibility(View.GONE);
+            addQualityRow(list, getString(R.string.mobile_sleep_start), false, () -> {
+                int minutes = (int) slider.getValue();
+                prefs.setSleepTimerLastMinutes(minutes);
+                playerData.startSleepTimer(minutes);
+                MessageHelpers.showMessage(this,
+                        getString(R.string.mobile_sleep_started, minutes));
+                dialog.dismiss();
+            });
+        }
+
         addQualityRow(list, getString(R.string.mobile_sleep_end_of_video),
                 playerData.isSleepTimerAtVideoEnd(), () -> {
                     playerData.setSleepTimerAtVideoEnd(true);
@@ -4186,6 +4322,28 @@ public class MobilePlaybackActivity extends MobileActivity
         if (status != null) {
             status.setText(getString(R.string.mobile_sleep_status, minutes));
         }
+    }
+
+    /** Short player confirmations (~1.3s) instead of Material's 4s LENGTH_SHORT. */
+    private void showShortSnackbar(CharSequence message) {
+        com.google.android.material.snackbar.Snackbar snackbar =
+                com.google.android.material.snackbar.Snackbar.make(
+                        findViewById(android.R.id.content), message,
+                        com.google.android.material.snackbar.Snackbar.LENGTH_SHORT);
+        snackbar.setDuration(1300);
+        snackbar.show();
+    }
+
+    /** Live timer text: "M:SS" below an hour, "H:MM:SS" from an hour up. */
+    private static String formatSleepCountdown(long remainingMs) {
+        long totalSeconds = Math.max(0, (remainingMs + 999) / 1000);
+        long hours = totalSeconds / 3600;
+        long minutes = (totalSeconds % 3600) / 60;
+        long seconds = totalSeconds % 60;
+        if (hours > 0) {
+            return String.format(java.util.Locale.ROOT, "%d:%02d:%02d", hours, minutes, seconds);
+        }
+        return String.format(java.util.Locale.ROOT, "%d:%02d", minutes, seconds);
     }
 
     /** The gear sheet's "More" level: the long tail of SmartTube player actions. */    private void openPlayerMoreMenu() {
@@ -4236,6 +4394,10 @@ public class MobilePlaybackActivity extends MobileActivity
         // Stats for nerds (debug overlay) toggle.
         addMenuRow(content, sheet, R.drawable.ic_player_stats, R.string.mobile_menu_stats,
                 stateLabel(statsOn), false, () -> openPlayerOption(R.id.action_video_stats, false));
+        // Drag-and-drop editor for the player's top-right icon row/visibility.
+        addMenuRow(content, sheet, R.drawable.ic_mobile_settings,
+                R.string.mobile_settings_player_top_icons, null, false,
+                () -> PlayerTopIconsDialog.show(this, this::applyPlayerTopIcons));
 
         sheet.setContentView(sheetRoot(content));
         showPlayerSheet(sheet);
@@ -5603,7 +5765,7 @@ public class MobilePlaybackActivity extends MobileActivity
     private int beginSeekSwipe(float rawX) {
         if (!PlayerGesturePrefs.isSeekSwipeOn(this) || mPlayer == null || mExoPlayerController == null
                 || mTimeBar == null || isCastOverlayShown() || mMorphAnimator != null || mMorphFraction != 0f
-                || mContainer.isInSideSystemGestureBand(mSwipeDownRawX)) {
+                || mContainer.isInSideSeekDeadZone(mSwipeDownRawX)) {
             return PlayerContainerLayout.SWIPE_NONE;
         }
         long duration = getDurationMs();
@@ -7477,11 +7639,7 @@ public class MobilePlaybackActivity extends MobileActivity
                 // An explicit pick outranks the error fixer's per-video audio fallback, which
                 // restoreAudioFormat would otherwise re-apply on a reload of this video.
                 playerData.setTempAudioFormat(null);
-                com.google.android.material.snackbar.Snackbar.make(
-                                findViewById(android.R.id.content),
-                                getString(R.string.mobile_audio_track_toast, choice.label),
-                                com.google.android.material.snackbar.Snackbar.LENGTH_SHORT)
-                        .show();
+                showShortSnackbar(getString(R.string.mobile_audio_track_toast, choice.label));
             });
         }
 
@@ -7537,6 +7695,77 @@ public class MobilePlaybackActivity extends MobileActivity
         return item != null && SubtitleTrack.isTranslated(item.getLanguage());
     }
 
+    /** Base language name of a caption track ("English (auto-generated)" -> "English"). */
+    private static String captionBaseLanguage(FormatItem item) {
+        if (item == null) {
+            return "";
+        }
+        return SubtitlePriority.baseLanguage(captionLabel(item), null);
+    }
+
+    private int captionLanguageRank(FormatItem item) {
+        Locale locale = getResources().getConfiguration().getLocales().get(0);
+        MeTubePrefs prefs = MeTubePrefs.instance(this);
+        return SubtitlePriority.languageRank(item, locale,
+                prefs.isSubtitlePrioritizeOtherLanguagesEnabled(),
+                prefs.getSubtitleOtherLanguages());
+    }
+
+    /**
+     * Real tracks first regardless of language, then app/preferred languages, stable otherwise.
+     * Mirrors the download sheet ordering through {@link SubtitlePriority}.
+     */
+    private List<FormatItem> sortPreferredCaptions(List<FormatItem> input) {
+        Locale locale = getResources().getConfiguration().getLocales().get(0);
+        MeTubePrefs prefs = MeTubePrefs.instance(this);
+        boolean preferOther = prefs.isSubtitlePrioritizeOtherLanguagesEnabled();
+        java.util.List<String> preferredOthers = prefs.getSubtitleOtherLanguages();
+
+        // Precompute the rank once per track; re-reading prefs and matching locales inside the
+        // comparator made opening the captions sheet O(n log n) preference lookups.
+        List<int[]> keys = new ArrayList<>(input.size());
+        List<FormatItem> sorted = new ArrayList<>(input);
+        for (int i = 0; i < sorted.size(); i++) {
+            int rank = SubtitlePriority.languageRank(sorted.get(i), locale, preferOther, preferredOthers);
+            keys.add(new int[]{SubtitlePriority.groupRank(sorted.get(i)), rank, i});
+        }
+        java.util.Collections.sort(keys, (a, b) -> {
+            int group = Integer.compare(a[0], b[0]);
+            return group != 0 ? group : a[1] != b[1] ? Integer.compare(a[1], b[1]) : Integer.compare(a[2], b[2]);
+        });
+        List<FormatItem> result = new ArrayList<>(sorted.size());
+        for (int[] key : keys) {
+            result.add(sorted.get(key[2]));
+        }
+        return result;
+    }
+
+    @Nullable
+    private FormatItem findPreferredCaptionTrack(List<FormatItem> formats) {
+        if (formats == null) {
+            return null;
+        }
+        Locale locale = getResources().getConfiguration().getLocales().get(0);
+        MeTubePrefs prefs = MeTubePrefs.instance(this);
+        boolean preferOther = prefs.isSubtitlePrioritizeOtherLanguagesEnabled();
+        java.util.List<String> preferredOthers = prefs.getSubtitleOtherLanguages();
+        FormatItem best = null;
+        int bestRank = Integer.MAX_VALUE;
+        for (FormatItem item : formats) {
+            if (!isCaptionTrack(item)) {
+                continue;
+            }
+            boolean real = !SubtitleTrack.isAuto(item.getLanguage()) && !isTranslatedCaption(item);
+            int rank = SubtitlePriority.languageRank(item, locale, preferOther, preferredOthers) * 2
+                    + (real ? 0 : 1);
+            if (rank < bestRank) {
+                bestRank = rank;
+                best = item;
+            }
+        }
+        return best;
+    }
+
     /** Mirrors PlayerUIController.isSubtitleSelected: a real track is actually selected. */
     private boolean areCaptionsOn() {
         List<FormatItem> formats = getSubtitleFormats();
@@ -7569,14 +7798,20 @@ public class MobilePlaybackActivity extends MobileActivity
         FormatItem match = null;
         List<FormatItem> formats = getSubtitleFormats();
         if (formats != null) {
-            for (FormatItem last : PlayerData.instance(this).getLastSubtitleFormats()) {
-                int index = formats.indexOf(last);
-                if (index != -1) {
-                    // Apply THIS video's own track instance, not the persisted twin: the stored
-                    // item's format id can be stale across videos/sessions, in which case the
-                    // selector override finds no track and the selection silently stays put.
-                    match = formats.get(index);
-                    break;
+            // Online default: turn on the app's language first (real track beats auto-generated),
+            // then fall back to the last-used track if this video has no app-language track.
+            match = findPreferredCaptionTrack(formats);
+            if (match != null && captionLanguageRank(match) >= 1000) {
+                match = null;
+                for (FormatItem last : PlayerData.instance(this).getLastSubtitleFormats()) {
+                    int index = formats.indexOf(last);
+                    if (index != -1) {
+                        // Apply THIS video's own track instance, not the persisted twin: the
+                        // stored item's format id can be stale across videos/sessions, in which
+                        // case the selector override finds no track and stays put.
+                        match = formats.get(index);
+                        break;
+                    }
                 }
             }
         }
@@ -7614,12 +7849,8 @@ public class MobilePlaybackActivity extends MobileActivity
 
         setButtonState(R.id.lb_control_closed_captioning, on ? BUTTON_ON : BUTTON_OFF);
 
-        com.google.android.material.snackbar.Snackbar.make(
-                        findViewById(android.R.id.content),
-                        on ? getString(R.string.mobile_captions_on_toast, captionLabel(format))
-                                : getString(R.string.mobile_captions_off_toast),
-                        com.google.android.material.snackbar.Snackbar.LENGTH_SHORT)
-                .show();
+        showShortSnackbar(on ? getString(R.string.mobile_captions_on_toast, captionLabel(format))
+                : getString(R.string.mobile_captions_off_toast));
     }
 
     /** Last-used tracks bubble to the top, like the TV picker (PlayerUIController.reorderSubtitles). */
@@ -7665,9 +7896,11 @@ public class MobilePlaybackActivity extends MobileActivity
                 }
             }
         }
-        moveLastUsedCaptionsFirst(tracks);
-        moveLastUsedCaptionsFirst(autoTracks);
-        moveLastUsedCaptionsFirst(translatedTracks);
+        // Real subtitles always come first, regardless of language; inside each group the app
+        // language (and any additional preferred languages) sorts first.
+        tracks = sortPreferredCaptions(tracks);
+        autoTracks = sortPreferredCaptions(autoTracks);
+        final List<FormatItem> sortedTranslatedTracks = sortPreferredCaptions(translatedTracks);
 
         com.google.android.material.bottomsheet.BottomSheetDialog dialog =
                 new com.google.android.material.bottomsheet.BottomSheetDialog(this);
@@ -7682,37 +7915,38 @@ public class MobilePlaybackActivity extends MobileActivity
 
         int totalTracks;
         if (reorganized) {
-            // NEWTUBE(#188): opt-in organized picker: auto-generated first, then the video's
-            // manual tracks, with all auto-translated languages behind their own submenu.
-            totalTracks = autoTracks.size() + tracks.size() + translatedTracks.size();
-            if (!autoTracks.isEmpty()) {
-                addCaptionsSectionHeader(trackList, getString(R.string.mobile_captions_auto_generated));
-                addCaptionRows(trackList, autoTracks, dialog);
-            }
+            // NEWTUBE(#188): organized picker with real tracks at the top, then auto-generated,
+            // and auto-translated languages behind their own submenu.
+            totalTracks = autoTracks.size() + tracks.size() + sortedTranslatedTracks.size();
             if (!tracks.isEmpty()) {
                 addCaptionsSectionHeader(trackList, getString(R.string.mobile_captions_subtitles));
                 addCaptionRows(trackList, tracks, dialog);
             }
-            if (!translatedTracks.isEmpty()) {
+            if (!autoTracks.isEmpty()) {
+                addCaptionsSectionHeader(trackList, getString(R.string.mobile_captions_auto_generated));
+                addCaptionRows(trackList, autoTracks, dialog);
+            }
+            if (!sortedTranslatedTracks.isEmpty()) {
                 addCaptionsSectionHeader(trackList, getString(R.string.mobile_captions_auto_translate));
                 boolean translatedSelected = false;
-                for (FormatItem item : translatedTracks) {
+                for (FormatItem item : sortedTranslatedTracks) {
                     translatedSelected |= item.isSelected();
                 }
                 addQualityRow(trackList, getString(R.string.mobile_captions_auto_translate_open,
-                        translatedTracks.size()), translatedSelected, () -> {
+                        sortedTranslatedTracks.size()), translatedSelected, () -> {
                     if (mSheetHandingOff != dialog) {
-                        showTranslatedCaptionsSheet(translatedTracks);
+                        showTranslatedCaptionsSheet(sortedTranslatedTracks);
                         handOffSheet(dialog);
                     }
                 });
             }
         } else {
-            // One flat list, official-app style: Off, then the video's tracks, then the
+            // One flat list, official-app style: Off, real tracks first, then the
             // autogenerated/auto-translated variants.
-            tracks.addAll(autoTracks);
-            totalTracks = tracks.size();
-            addCaptionRows(trackList, tracks, dialog);
+            List<FormatItem> combined = new ArrayList<>(tracks);
+            combined.addAll(autoTracks);
+            totalTracks = combined.size();
+            addCaptionRows(trackList, combined, dialog);
         }
 
         if (totalTracks == 0) {
@@ -7848,11 +8082,7 @@ public class MobilePlaybackActivity extends MobileActivity
             }
         }
 
-        com.google.android.material.snackbar.Snackbar.make(
-                        findViewById(android.R.id.content),
-                        getString(R.string.mobile_speed_toast, speedLabel(speed)),
-                        com.google.android.material.snackbar.Snackbar.LENGTH_SHORT)
-                .show();
+        showShortSnackbar(getString(R.string.mobile_speed_toast, speedLabel(speed)));
     }
 
     private void onCommentsEntryClicked() {
@@ -7987,6 +8217,8 @@ public class MobilePlaybackActivity extends MobileActivity
             Utils.postDelayed(mReleaseWatchMetadata, WATCH_METADATA_TIMEOUT_MS);
             clearSuggestions();
             resetWatchHeader();
+            fetchWatchDeArrowTitle(item);
+            applyWatchRating(RatingUndo.NONE);
             // A new video closes the comments panel and forgets the old video's comments.
             Utils.removeCallbacks(mPrefetchComments);
             if (mCommentsPanel != null) {
@@ -8049,6 +8281,51 @@ public class MobilePlaybackActivity extends MobileActivity
         if (item.isLocal()) {
             bindOfflineExtras(item, isNewVideo);
         }
+        applyPendingRatingIfAny(item.videoId);
+    }
+
+    /**
+     * NEWTUBE(v2.1): a video opened from a deep link, notification or a feed that had not been
+     * processed yet still gets its DeArrow title on the watch page. The feed cards and the player
+     * header then show the same title instead of the original one appearing after metadata.
+     */
+    private void fetchWatchDeArrowTitle(@Nullable Video item) {
+        RxHelper.disposeActions(mDeArrowFetch);
+        if (item == null || item.videoId == null || item.isLocal() || item.deArrowTitle != null
+                || !com.liskovsoft.smartyoutubetv2.common.prefs.DeArrowData.instance(this)
+                        .isReplaceTitlesEnabled()) {
+            return;
+        }
+        final String videoId = item.videoId;
+        mDeArrowFetch = YouTubeServiceManager.instance().getMediaItemService()
+                .getDeArrowDataObserve(videoId)
+                .observeOn(io.reactivex.rxjava3.android.schedulers.AndroidSchedulers.mainThread())
+                .subscribe(data -> {
+                    if (data == null || !videoId.equals(data.getVideoId())) {
+                        return;
+                    }
+                    String title = data.getTitle();
+                    if (TextUtils.isEmpty(title)) {
+                        return;
+                    }
+                    item.deArrowTitle = title;
+                    item.deArrowProcessed = true;
+                    Video current = getVideo();
+                    if (current == item || (current != null && videoId.equals(current.videoId))) {
+                        if (current != item) {
+                            current.deArrowTitle = title;
+                            current.deArrowProcessed = true;
+                        }
+                        String resolved = !TextUtils.isEmpty(item.getTitleFull())
+                                ? item.getTitleFull() : title;
+                        setWatchTextFaded(mWatchTitle, resolved);
+                        if (mTitleView != null) {
+                            mTitleView.setText(resolved);
+                        }
+                    }
+                }, error -> {
+                    // DeArrow is optional: keep the YouTube title when the service is unreachable.
+                });
     }
 
     /**
@@ -8092,7 +8369,7 @@ public class MobilePlaybackActivity extends MobileActivity
         } else {
             mWatchLikeCount.setVisibility(View.GONE);
         }
-        if (!TextUtils.isEmpty(extras.dislikeCount)) {
+        if (showsDislikeCount() && !TextUtils.isEmpty(extras.dislikeCount)) {
             mWatchDislikeCount.setVisibility(View.VISIBLE);
             setWatchTextFaded(mWatchDislikeCount, extras.dislikeCount);
         } else {
@@ -8217,12 +8494,17 @@ public class MobilePlaybackActivity extends MobileActivity
             // Clean "views • date" line. YouTube's raw date string arrives as "Published on
             // Jan 14, 2024" / "Premiered ..." - drop the wordy prefix, keep just the date.
             // The title otherwise binds only from setVideo (Video.getTitleFull) - which is empty on
-            // bare error-reload Videos. Metadata carries the real title: use it to (re)populate,
-            // and fill the controls title too if nothing is showing there.
-            if (!TextUtils.isEmpty(metadata.getTitle())) {
-                setWatchTextFaded(mWatchTitle, metadata.getTitle());
+            // bare error-reload Videos. Metadata carries the YouTube title: use it only when the
+            // video has no resolved title (DeArrow / original / card title), never to overwrite a
+            // DeArrow title that was already showing (the old code flipped the header back to the
+            // original title when metadata arrived a moment later).
+            Video currentVideo = getVideo();
+            String resolvedTitle = currentVideo != null && !TextUtils.isEmpty(currentVideo.getTitleFull())
+                    ? currentVideo.getTitleFull() : metadata.getTitle();
+            if (!TextUtils.isEmpty(resolvedTitle)) {
+                setWatchTextFaded(mWatchTitle, resolvedTitle);
                 if (mTitleView != null && TextUtils.isEmpty(mTitleView.getText())) {
-                    mTitleView.setText(metadata.getTitle());
+                    mTitleView.setText(resolvedTitle);
                 }
             }
 
@@ -8293,6 +8575,8 @@ public class MobilePlaybackActivity extends MobileActivity
             setButtonState(R.id.action_thumbs_down,
                     metadata.getLikeStatus() == MediaItemMetadata.LIKE_STATUS_DISLIKE ? BUTTON_ON : BUTTON_OFF);
             setButtonState(R.id.action_subscribe, metadata.isSubscribed() ? BUTTON_ON : BUTTON_OFF);
+            // A rating queued offline (or on a download) wins over whatever the metadata fetched.
+            applyPendingRatingIfAny(mWatchVideoId);
 
             // Comments / live-chat availability. A non-null comments key = comments enabled; a
             // non-null live-chat key = live stream. Reuse the same keys the TV controllers use.
@@ -8390,6 +8674,16 @@ public class MobilePlaybackActivity extends MobileActivity
      * video's data isn't in yet), which the phone says instead of a silent tap.
      */
     private void onRateTapped(int actionId) {
+        Video video = getVideo();
+        boolean online = DownloadsBridge.isOnline(this);
+        if (video != null && video.videoId != null) {
+            OfflineActionQueue queue = OfflineActionQueue.instance(this);
+            Integer pending = queue.pendingVideoRating(video.videoId);
+            if (video.isLocal() || !online || pending != null) {
+                queueRatingOffline(video, actionId, online, queue);
+                return;
+            }
+        }
         int stateBefore = getButtonState(actionId);
         int ratingBefore = currentRating();
         onActionButtonClicked(actionId);
@@ -8405,6 +8699,64 @@ public class MobilePlaybackActivity extends MobileActivity
         Motion.pop(like ? mWatchLikeIcon : mWatchDislikeIcon);
         WatchActionFeedback.confirmRating(this, like, stateAfter == BUTTON_ON,
                 undoRating(ratingBefore, ratingAfter));
+    }
+
+    /**
+     * MeTube(fork): like/dislike on a download or while offline. Applied to the screen at once and
+     * queued per account; uploaded when a validated connection returns (OfflineActionQueue).
+     */
+    private void queueRatingOffline(Video video, int actionId, boolean online, OfflineActionQueue queue) {
+        int ratingBefore = currentRating();
+        boolean like = actionId == R.id.action_thumbs_up;
+        int ratingAfter = like
+                ? (ratingBefore == RatingUndo.LIKE ? RatingUndo.NONE : RatingUndo.LIKE)
+                : (ratingBefore == RatingUndo.DISLIKE ? RatingUndo.NONE : RatingUndo.DISLIKE);
+        applyWatchRating(ratingAfter);
+        if (!queue.enqueueVideoRating(video.videoId, ratingAfter, ratingBefore)) {
+            applyWatchRating(ratingBefore);
+            WatchActionFeedback.ratingNotSaved(this);
+            return;
+        }
+        if (online) {
+            queue.flushAsync();
+        }
+        Haptics.click(like ? mWatchLike : mWatchDislike);
+        Motion.pop(like ? mWatchLikeIcon : mWatchDislikeIcon);
+        boolean on = like ? ratingAfter == RatingUndo.LIKE : ratingAfter == RatingUndo.DISLIKE;
+        String videoId = video.videoId;
+        WatchActionFeedback.confirmRating(this, like, on,
+                () -> undoQueuedRating(videoId, ratingBefore, ratingAfter), !online);
+    }
+
+    private void undoQueuedRating(String videoId, int ratingBefore, int ratingAfter) {
+        Video video = getVideo();
+        if (video == null || !videoId.equals(video.videoId) || currentRating() != ratingAfter) {
+            return;
+        }
+        OfflineActionQueue queue = OfflineActionQueue.instance(this);
+        if (!queue.enqueueVideoRating(videoId, ratingBefore, ratingAfter)) {
+            WatchActionFeedback.ratingNotSaved(this);
+            return;
+        }
+        applyWatchRating(ratingBefore);
+        if (DownloadsBridge.isOnline(this)) {
+            queue.flushAsync();
+        }
+    }
+
+    private void applyWatchRating(int rating) {
+        setButtonState(R.id.action_thumbs_up, rating == RatingUndo.LIKE ? BUTTON_ON : BUTTON_OFF);
+        setButtonState(R.id.action_thumbs_down, rating == RatingUndo.DISLIKE ? BUTTON_ON : BUTTON_OFF);
+    }
+
+    private void applyPendingRatingIfAny(@Nullable String videoId) {
+        if (videoId == null) {
+            return;
+        }
+        Integer pending = OfflineActionQueue.instance(this).pendingVideoRating(videoId);
+        if (pending != null) {
+            applyWatchRating(pending);
+        }
     }
 
     private int currentRating() {

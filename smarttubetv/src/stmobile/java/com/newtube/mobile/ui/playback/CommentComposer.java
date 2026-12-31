@@ -70,7 +70,7 @@ final class CommentComposer {
     private boolean mImeAnimating;
 
     CommentComposer(Activity activity, int hint, @Nullable CharSequence text, @Nullable String prefill,
-                    @Nullable String avatarUrl, Callback callback) {
+                    @Nullable String avatarUrl, @Nullable String accountName, Callback callback) {
         mCallback = callback;
         mPrefill = prefill != null ? prefill.trim() : null;
         mDialog = new AppCompatDialog(activity, R.style.MobileCommentComposer);
@@ -84,7 +84,7 @@ final class CommentComposer {
         mProgress = mRoot.findViewById(R.id.comment_composer_progress);
         mBottomPadding = mRoot.getPaddingBottom();
 
-        CommentsAdapter.loadAvatar(mRoot.findViewById(R.id.comment_composer_avatar), avatarUrl,
+        CommentsAdapter.loadAvatar(mRoot.findViewById(R.id.comment_composer_avatar), avatarUrl, accountName,
                 context.getResources().getDimensionPixelSize(R.dimen.mobile_comment_avatar));
         mInput.setHint(hint);
         if (!TextUtils.isEmpty(text)) {

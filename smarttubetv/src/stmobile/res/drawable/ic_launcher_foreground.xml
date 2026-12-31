@@ -1,5 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- MeTube(fork) adaptive-icon foreground: white play triangle centred in the 66dp safe zone. -->
+<!-- MeTube adaptive-icon foreground: black-and-white YouTube-style badge - a white
+     rounded rectangle with the play triangle cut out (black, matching the background).
+     Sized inside the 66dp adaptive-icon safe zone. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp"
     android:height="108dp"
@@ -7,9 +9,8 @@
     android:viewportHeight="108">
     <path
         android:fillColor="#FFFFFF"
-        android:strokeColor="#FFFFFF"
-        android:strokeWidth="4"
-        android:strokeLineJoin="round"
-        android:strokeLineCap="round"
-        android:pathData="M43,33 L43,75 L75,54 Z" />
+        android:pathData="M39,36 H69 A10,10 0 0 1 79,46 V62 A10,10 0 0 1 69,72 H39 A10,10 0 0 1 29,62 V46 A10,10 0 0 1 39,36 Z" />
+    <path
+        android:fillColor="#000000"
+        android:pathData="M49,45 L49,63 L65,54 Z" />
 </vector>

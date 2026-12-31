@@ -393,16 +393,16 @@ public class PlayerTimeBarTest {
     @Test
     public void aSwipeSeeksByTheFingersTravel() {
         assertTrue(mBar.startSwipeScrub(300));
-        mBar.moveSwipeScrub(400); // 100 dp: 10 s + 10 s
+        mBar.moveSwipeScrub(400); // 100 dp: 6.5 s + 5 s
         mBar.stopSwipeScrub(false);
-        assertEquals(Arrays.asList("start 50000", "move 70000", "stop 70000"), mEvents);
+        assertEquals(Arrays.asList("start 50000", "move 61500", "stop 61500"), mEvents);
     }
 
     @Test
     public void aSwipeIsFineWhenShortAndFastWhenLong() {
-        assertEquals(1_010, PlayerTimeBar.swipeOffsetMs(10f));
-        assertEquals(10_932, PlayerTimeBar.swipeOffsetMs(72f)); // about a centimetre: a double tap
-        assertEquals(-181_250, PlayerTimeBar.swipeOffsetMs(-250f));
+        assertEquals(655, PlayerTimeBar.swipeOffsetMs(10f));
+        assertEquals(6_546, PlayerTimeBar.swipeOffsetMs(72f)); // about a centimetre: a double tap
+        assertEquals(-94_375, PlayerTimeBar.swipeOffsetMs(-250f));
         assertEquals(0, PlayerTimeBar.swipeOffsetMs(0f));
     }
 

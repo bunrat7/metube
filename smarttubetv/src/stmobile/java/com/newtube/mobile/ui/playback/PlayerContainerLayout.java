@@ -169,6 +169,21 @@ public class PlayerContainerLayout extends FrameLayout {
     }
 
     /**
+     * NEWTUBE(gestures): keep a narrow dead-zone bar along both video edges out of the sideways
+     * seek swipe. Going back out of the video from the screen edge should never scrub backwards;
+     * this widens the system's back-gesture band with an explicit 28dp edge strip.
+     */
+    public boolean isInSideSeekDeadZone(float rawX) {
+        if (isInSideSystemGestureBand(rawX)) {
+            return true;
+        }
+        getRootView().getLocationOnScreen(mRootLocation);
+        float x = rawX - mRootLocation[0];
+        float deadZone = 28f * getResources().getDisplayMetrics().density;
+        return x < deadZone || x >= getRootView().getWidth() - deadZone;
+    }
+
+    /**
      * Raw (screen) y in the window's own terms: the insets and the root's height are the window's,
      * and in split screen the window does not start at the top of the screen.
      */

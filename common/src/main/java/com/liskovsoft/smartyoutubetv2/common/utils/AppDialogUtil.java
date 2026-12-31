@@ -1085,6 +1085,14 @@ public class AppDialogUtil {
     }
 
     public static void showAddToPlaylistDialog(Context context, Video video, VideoMenuCallback callback) {
+        showAddToPlaylistDialog(context, video, callback, true);
+    }
+
+    /**
+     * @param includeWatchLater false for the combined Save chooser, which offers Watch later as
+     *                          its own dedicated row instead of treating it as just a playlist.
+     */
+    public static void showAddToPlaylistDialog(Context context, Video video, VideoMenuCallback callback, boolean includeWatchLater) {
         if (video == null) {
             return;
         }
@@ -1092,7 +1100,7 @@ public class AppDialogUtil {
         if (MediaServiceManager.instance().isGuestMode()) {
             // MeTube(fork, issue #119): guest playlists live in the local profile.
             List<PlaylistInfo> infos = GuestLibrary.instance().getPlaylistInfos(video.videoId, null);
-            showAddToPlaylistDialog(context, video, callback, infos, null);
+            showAddToPlaylistDialog(context, video, callback, infos, null, includeWatchLater);
             return;
         }
 
@@ -1100,7 +1108,7 @@ public class AppDialogUtil {
 
         Disposable playlistsInfoAction = itemManager.getPlaylistsInfoObserve(video.videoId)
                 .subscribe(
-                        videoPlaylistInfos -> showAddToPlaylistDialog(context, video, callback, videoPlaylistInfos, null),
+                        videoPlaylistInfos -> showAddToPlaylistDialog(context, video, callback, videoPlaylistInfos, null, includeWatchLater),
                         error -> {
                             // Fallback to something on error
                             Log.e(TAG, "Get playlists error: %s", error.getMessage());
@@ -1110,18 +1118,33 @@ public class AppDialogUtil {
     }
 
     public static void showAddToPlaylistDialog(Context context, Video video, VideoMenuCallback callback, List<PlaylistInfo> playlistInfos, Runnable onFinish) {
+        showAddToPlaylistDialog(context, video, callback, playlistInfos, onFinish, true);
+    }
+
+    private static void showAddToPlaylistDialog(Context context, Video video, VideoMenuCallback callback, List<PlaylistInfo> playlistInfos, Runnable onFinish, boolean includeWatchLater) {
         // NEWTUBE(mobile): an EMPTY list is the signed-out answer, not just the null one - the
         // service short-circuits /playlist/get_add_to_playlist while signed out because it 401s.
         // An empty list built an empty sheet: a titled dialog with nothing in it and no hint that
         // signing in is what's missing, which reads as "there is no way to save a video".
-        if (playlistInfos == null || playlistInfos.isEmpty()) {
+        List<PlaylistInfo> visible = playlistInfos;
+        if (!includeWatchLater && playlistInfos != null) {
+            visible = new ArrayList<>();
+            for (PlaylistInfo info : playlistInfos) {
+                String id = info.getPlaylistId();
+                if (GuestLibrary.WATCH_LATER_ID.equals(id) || "WL".equals(id)) {
+                    continue;
+                }
+                visible.add(info);
+            }
+        }
+        if (visible == null || visible.isEmpty()) {
             MessageHelpers.showMessage(context, R.string.msg_sign_in_to_save);
             return;
         }
 
         AppDialogPresenter dialogPresenter = AppDialogPresenter.instance(context);
 
-        appendPlaylistDialogContent(context, video, callback, dialogPresenter, playlistInfos);
+        appendPlaylistDialogContent(context, video, callback, dialogPresenter, visible);
         dialogPresenter.showDialog(context.getString(R.string.dialog_add_to_playlist), onFinish);
     }
 

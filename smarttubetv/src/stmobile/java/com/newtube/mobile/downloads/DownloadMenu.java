@@ -62,6 +62,13 @@ public final class DownloadMenu {
                         MobileDownloadService.retry(context, item);
                     }));
         }
+        if (!item.isDone() && PartialDownloadHub.isPlayable(context, item)) {
+            dialog.appendSingleButton(UiOptionItem.from(context.getString(R.string.mobile_download_play_partial),
+                    optionItem -> {
+                        dialog.closeDialog();
+                        playPartial(context, item);
+                    }));
+        }
         if (item.isActive()) {
             dialog.appendSingleButton(UiOptionItem.from(context.getString(R.string.mobile_download_cancel),
                     optionItem -> {
@@ -90,6 +97,15 @@ public final class DownloadMenu {
             return;
         }
         PlaybackPresenter.instance(context).openVideo(DownloadsBridge.instance(context).videoFor(item));
+    }
+
+    /** Opens the growing part files of an unfinished download, playable up to the fetched point. */
+    public static void playPartial(Context context, DownloadItem item) {
+        if (item == null || item.isDone() || !PartialDownloadHub.isPlayable(context, item)) {
+            return;
+        }
+        Video card = DownloadsBridge.instance(context).videoFor(item);
+        PlaybackPresenter.instance(context).openVideo(card);
     }
 
     public static void share(Context context, DownloadItem item) {
@@ -123,13 +139,7 @@ public final class DownloadMenu {
         DownloadStorage storage = new DownloadStorage(context);
         storage.delete(item.outputUri);
         DownloadSidecars.delete(context, item);
-        File parts = DownloadRegistry.partsDir(context);
-        //noinspection ResultOfMethodCallIgnored
-        new File(parts, item.id + ".video").delete();
-        //noinspection ResultOfMethodCallIgnored
-        new File(parts, item.id + ".audio").delete();
-        //noinspection ResultOfMethodCallIgnored
-        DownloadOptions.audioIdFile(new File(parts, item.id + ".audio")).delete();
+        PartialPlayback.requestCleanup(context, item.id);
         DownloadRegistry.instance(context).remove(item);
     }
 }

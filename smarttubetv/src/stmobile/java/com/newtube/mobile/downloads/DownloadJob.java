@@ -54,10 +54,19 @@ final class DownloadJob {
         mItem.error = null;
         mRegistry.notifyChanged();
 
-        File videoPart = mItem.isAudioOnly() ? null : new File(DownloadRegistry.partsDir(mContext), mItem.id + ".video");
-        File audioPart = mItem.audioItag != null ? new File(DownloadRegistry.partsDir(mContext), mItem.id + ".audio") : null;
+        File videoPart = null;
+        File audioPart = null;
+        boolean registered = false;
 
         try {
+            if (mItem.needsDeferredResolve()) {
+                resolveDeferredOption();
+            }
+            videoPart = mItem.isAudioOnly() ? null : new File(DownloadRegistry.partsDir(mContext), mItem.id + ".video");
+            audioPart = mItem.audioItag != null ? new File(DownloadRegistry.partsDir(mContext), mItem.id + ".audio") : null;
+            PartialDownloadHub.register(mItem.id, videoPart, audioPart);
+            registered = true;
+
             fetchThumbnail();
             fetchParts(videoPart, audioPart);
             if (mItem.cancelRequested) {
@@ -67,11 +76,13 @@ final class DownloadJob {
             mItem.state = DownloadItem.STATE_DONE;
             mItem.error = null;
             retirePreviousCopies();
-            deleteParts(videoPart, audioPart);
+            // A player may still be reading the part files as a partial preview; cleanup waits
+            // until its last lease is released.
+            PartialPlayback.requestCleanup(mContext, mItem.id);
             fetchSubtitles();
             fetchExtras();
         } catch (StreamFetcher.CancelledException e) {
-            deleteParts(videoPart, audioPart);
+            PartialPlayback.requestCleanup(mContext, mItem.id);
             mRegistry.remove(mItem);
             return;
         } catch (StreamFetcher.UrlRefusedException e) {
@@ -83,6 +94,10 @@ final class DownloadJob {
         } catch (RuntimeException e) {
             Log.e(TAG, "download crashed", e);
             fail(mContext.getString(R.string.mobile_download_error_generic));
+        } finally {
+            if (registered) {
+                PartialDownloadHub.markTerminal(mItem.id);
+            }
         }
 
         mRegistry.notifyChanged();
@@ -155,33 +170,138 @@ final class DownloadJob {
             mItem.bytesTotal = total;
         }
 
-        final long[] done = {0, 0};
-        if (videoPart != null) {
-            if (mItem.videoUrl == null) {
-                throw new IOException("no video link");
-            }
-            mFetcher.fetch(mItem.videoUrl, videoPart, videoLen, (fileBytes, streamTotal) -> {
-                done[0] = fileBytes;
-                return report(done[0] + done[1]);
-            });
-            done[0] = videoPart.length();
+        if (videoPart != null && mItem.videoUrl == null) {
+            throw new IOException("no video link");
+        }
+        if (audioPart != null && mItem.audioUrl == null) {
+            throw new IOException("no audio link");
         }
         if (audioPart != null) {
-            if (mItem.audioUrl == null) {
-                throw new IOException("no audio link");
-            }
             // Synced before any byte: what the part holds must survive a process death.
             DownloadOptions.writeAudioPartTrack(audioPart, mItem.audioTrack);
-            mFetcher.fetch(mItem.audioUrl, audioPart, audioLen, (fileBytes, streamTotal) -> {
-                done[1] = fileBytes;
-                return report(done[0] + done[1]);
-            });
-            done[1] = audioPart.length();
         }
-        report(done[0] + done[1]);
+
+        final Object progressLock = new Object();
+        final long[] done = {
+                videoPart != null ? videoPart.length() : 0,
+                audioPart != null ? audioPart.length() : 0
+        };
+        final Object errorLock = new Object();
+        final IOException[] firstError = {null};
+        final boolean[] abort = {false};
+
+        Thread videoThread = null;
+        Thread audioThread = null;
+
+        if (videoPart != null) {
+            videoThread = new Thread(() -> {
+                try {
+                    mFetcher.fetch(mItem.videoUrl, videoPart, videoLen, (fileBytes, streamTotal) -> {
+                        synchronized (progressLock) {
+                            done[0] = fileBytes;
+                        }
+                        return reportParts(done, progressLock, abort, errorLock);
+                    });
+                    PartialDownloadHub.markPartDone(mItem.id, true);
+                    synchronized (progressLock) {
+                        done[0] = videoPart.length();
+                    }
+                } catch (IOException | RuntimeException e) {
+                    recordFailure(e, firstError, errorLock, abort);
+                }
+            }, "newtube-download-video");
+        }
+        if (audioPart != null) {
+            audioThread = new Thread(() -> {
+                try {
+                    mFetcher.fetch(mItem.audioUrl, audioPart, audioLen, (fileBytes, streamTotal) -> {
+                        synchronized (progressLock) {
+                            done[1] = fileBytes;
+                        }
+                        return reportParts(done, progressLock, abort, errorLock);
+                    });
+                    PartialDownloadHub.markPartDone(mItem.id, false);
+                    synchronized (progressLock) {
+                        done[1] = audioPart.length();
+                    }
+                } catch (IOException | RuntimeException e) {
+                    recordFailure(e, firstError, errorLock, abort);
+                }
+            }, "newtube-download-audio");
+        }
+
+        if (videoThread != null) {
+            videoThread.start();
+        }
+        if (audioThread != null) {
+            audioThread.start();
+        }
+        joinThread(videoThread);
+        joinThread(audioThread);
+
+        long sum;
+        synchronized (progressLock) {
+            sum = done[0] + done[1];
+        }
+        report(sum);
+
+        IOException failure;
+        synchronized (errorLock) {
+            failure = firstError[0];
+        }
+        if (failure != null) {
+            throw failure;
+        }
+        if (mItem.cancelRequested) {
+            throw new StreamFetcher.CancelledException();
+        }
     }
 
-    private boolean report(long bytesDone) {
+    private static void recordFailure(Throwable error, IOException[] firstError, Object errorLock,
+                                      boolean[] abort) {
+        synchronized (errorLock) {
+            IOException io = error instanceof IOException ? (IOException) error
+                    : new IOException(error.getMessage(), error);
+            if (firstError[0] == null
+                    || (firstError[0] instanceof StreamFetcher.CancelledException
+                    && !(io instanceof StreamFetcher.CancelledException))) {
+                firstError[0] = io;
+            }
+            abort[0] = true;
+        }
+    }
+
+    private boolean reportParts(long[] done, Object progressLock, boolean[] abort, Object errorLock) {
+        long sum;
+        synchronized (progressLock) {
+            sum = done[0] + done[1];
+        }
+        boolean stopped;
+        synchronized (errorLock) {
+            stopped = abort[0];
+        }
+        return !stopped && report(sum);
+    }
+
+    private static void joinThread(@Nullable Thread thread) {
+        if (thread == null) {
+            return;
+        }
+        boolean interrupted = false;
+        while (true) {
+            try {
+                thread.join();
+                break;
+            } catch (InterruptedException e) {
+                interrupted = true;
+            }
+        }
+        if (interrupted) {
+            Thread.currentThread().interrupt();
+        }
+    }
+
+    private synchronized boolean report(long bytesDone) {
         mItem.bytesDone = bytesDone;
         long now = System.currentTimeMillis();
         if (now - mLastNotifyMs >= 500) {
@@ -200,7 +320,7 @@ final class DownloadJob {
      * back to the original) would be spliced with the new stream, or skip the fetch outright
      * when the stale part is already longer.
      */
-    private void resolveUrls(@Nullable File videoPart, @Nullable File audioPart) throws IOException {
+    private MediaItemFormatInfo fetchFormatInfo() throws IOException {
         MediaItemFormatInfo info;
         try {
             info = YouTubeMediaItemService.instance()
@@ -211,6 +331,34 @@ final class DownloadJob {
         if (info == null || info.isUnplayable()) {
             throw new IOException("video unavailable");
         }
+        return info;
+    }
+
+    /** Resolves a playlist item's quality profile against its freshly fetched format info. */
+    private void resolveDeferredOption() throws IOException {
+        MediaItemFormatInfo info = fetchFormatInfo();
+        List<DownloadOption> options = DownloadOptions.build(info.getAdaptiveFormats(), info.getUrlFormats());
+        DownloadOption chosen = DownloadOptions.selectForProfile(options, mItem.kind, mItem.preferredHeight);
+        if (chosen == null) {
+            throw new IOException("no downloadable format");
+        }
+        mItem.qualityLabel = chosen.qualityLabel;
+        mItem.videoItag = chosen.video != null ? chosen.video.getITag() : null;
+        mItem.audioItag = chosen.audio != null ? chosen.audio.getITag() : null;
+        mItem.videoUrl = chosen.video != null ? chosen.video.getUrl() : null;
+        mItem.audioUrl = chosen.audio != null ? chosen.audio.getUrl() : null;
+        mItem.audioTrack = DownloadOptions.audioTrackKey(chosen.audio);
+        mItem.videoLength = DownloadOptions.lengthOf(chosen.video);
+        mItem.audioLength = DownloadOptions.lengthOf(chosen.audio);
+        if (chosen.totalBytes > 0) {
+            mItem.bytesTotal = chosen.totalBytes;
+        }
+        resolveSubtitleUrls(info);
+        mRegistry.notifyChanged();
+    }
+
+    private void resolveUrls(@Nullable File videoPart, @Nullable File audioPart) throws IOException {
+        MediaItemFormatInfo info = fetchFormatInfo();
 
         MediaFormat video = mItem.videoItag != null ? findByItag(info.getAdaptiveFormats(), mItem.videoItag) : null;
         if (video == null && mItem.videoItag != null) {

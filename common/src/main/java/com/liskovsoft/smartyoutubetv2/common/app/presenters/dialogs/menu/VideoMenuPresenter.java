@@ -74,6 +74,7 @@ public class VideoMenuPresenter extends BaseMenuPresenter {
     private boolean mIsShareEmbedLinkButtonEnabled;
     private boolean mIsAddToWatchLaterButtonEnabled;
     private boolean mIsAddToPlaylistButtonEnabled;
+    private boolean mSaveButtonAdded;
     private boolean mIsAddToRecentPlaylistButtonEnabled;
     private boolean mIsReturnToBackgroundVideoEnabled;
     private boolean mIsOpenPlaylistButtonEnabled;
@@ -181,6 +182,7 @@ public class VideoMenuPresenter extends BaseMenuPresenter {
         }
 
         appendReturnToBackgroundVideoButton();
+        mSaveButtonAdded = false;
 
         for (Long menuItem : MainUIData.instance(getContext()).getMenuItemsOrdered()) {
             if (menuItem == MainUIData.MENU_ITEM_NOT_INTERESTED
@@ -233,6 +235,7 @@ public class VideoMenuPresenter extends BaseMenuPresenter {
         }
 
         appendReturnToBackgroundVideoButton();
+        mSaveButtonAdded = false;
 
         for (Long menuItem : MainUIData.instance(getContext()).getMenuItemsOrdered()) {
             MenuAction menuAction = mMenuMapping.get(menuItem);
@@ -254,6 +257,7 @@ public class VideoMenuPresenter extends BaseMenuPresenter {
         }
 
         appendReturnToBackgroundVideoButton();
+        mSaveButtonAdded = false;
 
         for (Long menuItem : MainUIData.instance(getContext()).getMenuItemsOrdered()) {
             MenuAction menuAction = mMenuMapping.get(menuItem);
@@ -268,24 +272,59 @@ public class VideoMenuPresenter extends BaseMenuPresenter {
         }
     }
 
-    private void appendAddToWatchLaterButton() {
-        if (!mIsAddToWatchLaterButtonEnabled) {
+    /**
+     * MeTube(fork): one "Save to..." entry combines the old Add to Watch later, Add to playlist
+     * and Add to new playlist buttons. Watch later is its own dedicated choice, never just a row
+     * in the playlist list.
+     */
+    private void appendSaveToButton() {
+        if (mSaveButtonAdded) {
             return;
         }
-
         if (mVideo == null || !mVideo.hasVideo() || mVideo.isPlaylistAsChannel()) {
             return;
         }
+        MainUIData data = MainUIData.instance(getContext());
+        boolean watchLater = mIsAddToWatchLaterButtonEnabled;
+        boolean playlists = mIsAddToPlaylistButtonEnabled;
+        boolean newPlaylist = data.isMenuItemEnabled(MainUIData.MENU_ITEM_ADD_TO_NEW_PLAYLIST);
+        if (!watchLater && !playlists && !newPlaylist) {
+            return;
+        }
+        mSaveButtonAdded = true;
 
         mDialogPresenter.appendSingleButton(
                 UiOptionItem.from(
-                        getContext().getString(R.string.add_video_to_watch_later),
-                        optionItem -> {
-                            MediaServiceManager.instance().addToWatchLaterPlaylist(mVideo);
-                            BrowsePresenter.instance(getContext()).onPlaylistEdited(); // #36: pinned Watch later refetches
-                            mDialogPresenter.closeDialog();
-                        }
+                        getContext().getString(R.string.dialog_save_to),
+                        optionItem -> showSaveChooser(watchLater, playlists, newPlaylist)
                 ));
+    }
+
+    private void showSaveChooser(boolean watchLater, boolean playlists, boolean newPlaylist) {
+        final Video video = mVideo;
+        if (video == null || getContext() == null) {
+            return;
+        }
+        if (watchLater) {
+            mDialogPresenter.appendSingleButton(
+                    UiOptionItem.from(getContext().getString(R.string.add_video_to_watch_later),
+                            optionItem -> {
+                                MediaServiceManager.instance().addToWatchLaterPlaylist(video);
+                                BrowsePresenter.instance(getContext()).onPlaylistEdited(); // #36: pinned Watch later refetches
+                                mDialogPresenter.closeDialog();
+                            }));
+        }
+        if (playlists) {
+            mDialogPresenter.appendSingleButton(
+                    UiOptionItem.from(getContext().getString(R.string.dialog_add_to_playlist),
+                            optionItem -> AppDialogUtil.showAddToPlaylistDialog(getContext(), video, mCallback, false)));
+        }
+        if (newPlaylist) {
+            mDialogPresenter.appendSingleButton(
+                    UiOptionItem.from(getContext().getString(R.string.add_video_to_new_playlist),
+                            optionItem -> showCreatePlaylistDialog(video)));
+        }
+        mDialogPresenter.showDialog(getContext().getString(R.string.dialog_save_to));
     }
 
     /**
@@ -1421,12 +1460,12 @@ public class VideoMenuPresenter extends BaseMenuPresenter {
         mMenuMapping.put(MainUIData.MENU_ITEM_REMOVE_FROM_HISTORY, new MenuAction(this::appendRemoveFromHistoryButton, false));
         mMenuMapping.put(MainUIData.MENU_ITEM_STREAM_REMINDER, new MenuAction(this::appendStreamReminderButton, false));
         mMenuMapping.put(MainUIData.MENU_ITEM_RECENT_PLAYLIST, new MenuAction(this::appendAddToRecentPlaylistButton, false));
-        mMenuMapping.put(MainUIData.MENU_ITEM_ADD_TO_WATCH_LATER, new MenuAction(this::appendAddToWatchLaterButton, true));
-        mMenuMapping.put(MainUIData.MENU_ITEM_ADD_TO_PLAYLIST, new MenuAction(() -> { appendRemoveFromOwnPlaylistButton(); appendAddToPlaylistButton(); }, false));
+        mMenuMapping.put(MainUIData.MENU_ITEM_ADD_TO_WATCH_LATER, new MenuAction(this::appendSaveToButton, true));
+        mMenuMapping.put(MainUIData.MENU_ITEM_ADD_TO_PLAYLIST, new MenuAction(() -> { appendRemoveFromOwnPlaylistButton(); appendSaveToButton(); }, false));
         mMenuMapping.put(MainUIData.MENU_ITEM_DOWNLOAD, new MenuAction(this::appendDownloadButton, false));
         mMenuMapping.put(MainUIData.MENU_ITEM_CREATE_PLAYLIST, new MenuAction(this::appendCreatePlaylistButton, false));
         mMenuMapping.put(MainUIData.MENU_ITEM_RENAME_PLAYLIST, new MenuAction(this::appendRenamePlaylistButton, false));
-        mMenuMapping.put(MainUIData.MENU_ITEM_ADD_TO_NEW_PLAYLIST, new MenuAction(this::appendAddToNewPlaylistButton, false));
+        mMenuMapping.put(MainUIData.MENU_ITEM_ADD_TO_NEW_PLAYLIST, new MenuAction(this::appendSaveToButton, false));
         mMenuMapping.put(MainUIData.MENU_ITEM_NOT_INTERESTED, new MenuAction(this::appendNotInterestedButton, true));
         mMenuMapping.put(MainUIData.MENU_ITEM_NOT_RECOMMEND_CHANNEL, new MenuAction(this::appendNotRecommendChannelButton, true));
         mMenuMapping.put(MainUIData.MENU_ITEM_REMOVE_FROM_SUBSCRIPTIONS, new MenuAction(() -> { appendRemoveFromSubscriptionsButton(); appendRemoveFromNotificationsButton(); }, true));
@@ -1436,7 +1475,6 @@ public class VideoMenuPresenter extends BaseMenuPresenter {
         mMenuMapping.put(MainUIData.MENU_ITEM_ADD_TO_QUEUE, new MenuAction(() -> { appendAddToPlaybackQueueButton(); appendRemoveFromPlaybackQueueButton(); }, false));
         mMenuMapping.put(MainUIData.MENU_ITEM_PLAY_NEXT, new MenuAction(this::appendPlayNextButton, false));
         mMenuMapping.put(MainUIData.MENU_ITEM_SHOW_QUEUE, new MenuAction(this::appendShowPlaybackQueueButton, false));
-        mMenuMapping.put(MainUIData.MENU_ITEM_OPEN_CHANNEL, new MenuAction(this::appendOpenChannelButton, false));
         mMenuMapping.put(MainUIData.MENU_ITEM_OPEN_PLAYLIST, new MenuAction(this::appendOpenPlaylistButton, false));
         mMenuMapping.put(MainUIData.MENU_ITEM_SUBSCRIBE, new MenuAction(this::appendSubscribeButton, false));
         mMenuMapping.put(MainUIData.MENU_ITEM_EXCLUDE_FROM_CONTENT_BLOCK, new MenuAction(this::appendToggleExcludeFromContentBlockButton, false));

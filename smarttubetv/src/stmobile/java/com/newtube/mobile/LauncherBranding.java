@@ -10,7 +10,7 @@ import com.newtube.mobile.prefs.MeTubePrefs;
  * MeTube(fork): swaps the two launcher activity-aliases declared in the stmobile manifest.
  *
  * <p>The aliases point at the same {@code SplashActivity}, so this only changes the launcher
- * label and icon (MeTube black-and-white vs. the classic YouTube camouflage). The package id,
+ * label and icon (MeTube's black-and-white icon vs. inconspicuous mode with the real red YouTube app icon). The package id,
  * app internals and data do not change. Uses DONT_KILL_APP so the toggle takes effect without
  * restarting the process.</p>
  */
@@ -22,8 +22,8 @@ public final class LauncherBranding {
     }
 
     public static void apply(Context context) {
-        boolean camouflage = MeTubePrefs.instance(context).isLauncherCamouflageEnabled();
-        if (camouflage) {
+        boolean inconspicuous = MeTubePrefs.instance(context).isLauncherInconspicuousEnabled();
+        if (inconspicuous) {
             setEnabled(context, ALIAS_YOUTUBE, true);
             setEnabled(context, ALIAS_METUBE, false);
         } else {

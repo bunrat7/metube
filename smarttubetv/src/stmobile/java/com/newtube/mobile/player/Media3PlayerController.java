@@ -78,6 +78,10 @@ public class Media3PlayerController implements Player.Listener {
     private WeakReference<Video> mVideo;
     private boolean mOnSourceChanged;
     private boolean mIsEnded;
+    /** NEWTUBE(partial): id of the growing download this player holds a playlist lease on. */
+    @Nullable private String mPartialLeaseId;
+    /** NEWTUBE(partial): lease to acquire once resetPlayerState has stopped the previous media. */
+    @Nullable private String mPendingPartialLeaseId;
     /**
      * NetPath milestone 4 gate: media3 re-renders a "first" frame on every surface/stream refresh
      * (a live window slide every ~2s made this line fire 400+ times per session) - log only the
@@ -465,13 +469,47 @@ public class Media3PlayerController implements Player.Listener {
 
     public void openUrlList(List<String> urlList) {
         mReadinessAnswer = null;
+        preparePartialLease(urlList);
         openMediaSource(mMediaSourceFactory.fromUrlList(urlList), "progressive");
     }
 
     /** NEWTUBE(subtitles): local file plus stored WebVTT sidecars (issue #55). */
     public void openUrlList(List<String> urlList, List<LocalSubtitle> localSubtitles) {
         mReadinessAnswer = null;
+        preparePartialLease(urlList);
         openMediaSource(mMediaSourceFactory.fromUrlList(urlList, localSubtitles), "progressive");
+    }
+
+    /**
+     * NEWTUBE(partial): a local URL in the {@code newtube-part://} scheme points at a download's
+     * growing parts. The lease is taken after reset has stopped the previous source (see
+     * {@link #acquirePendingPartialLease()}) so part cleanup never deletes files mid-read.
+     */
+    private void preparePartialLease(@Nullable List<String> urlList) {
+        // Do not release the old lease here: resetPlayerState (inside openMediaSource) stops the
+        // old source first and releases it, then acquirePendingPartialLease takes the new one.
+        mPendingPartialLeaseId = null;
+        if (urlList != null && !urlList.isEmpty()
+                && com.newtube.mobile.downloads.PartialDownloadHub.isPartialUri(urlList.get(0))) {
+            mPendingPartialLeaseId = com.newtube.mobile.downloads.PartialDownloadHub.idFromUri(urlList.get(0));
+        }
+    }
+
+    private void acquirePendingPartialLease() {
+        String id = mPendingPartialLeaseId;
+        mPendingPartialLeaseId = null;
+        if (id != null) {
+            com.newtube.mobile.downloads.PartialPlayback.acquire(id);
+            mPartialLeaseId = id;
+        }
+    }
+
+    private void releasePartialLease() {
+        String id = mPartialLeaseId;
+        mPartialLeaseId = null;
+        if (id != null) {
+            com.newtube.mobile.downloads.PartialPlayback.release(mContext, id);
+        }
     }
 
     /**
@@ -546,12 +584,14 @@ public class Media3PlayerController implements Player.Listener {
         if (mPlayer == null) {
             // Nothing downstream reports this, so without a line here the open simply evaporates:
             // no prepare, no error, no NetPath milestone - just a player stuck at 00:00.
+            mPendingPartialLeaseId = null;
             NetPath.log("source-open skipped reason=no-engine type=" + netPathType
                     + " video=" + getVideoId());
             return;
         }
 
         if (mediaSource == null) {
+            mPendingPartialLeaseId = null;
             mEventListener.onEngineError(
                     ExoPlaybackException.TYPE_SOURCE, -1,
                     new IllegalStateException("Can't build a media source for this video"));
@@ -559,6 +599,7 @@ public class Media3PlayerController implements Player.Listener {
         }
 
         resetPlayerState(); // same video-artifact fix as the legacy controller
+        acquirePendingPartialLease();
         mSabrSourceActive = "sabr-vod".equals(netPathType);
 
         if (mTrackAdapter != null) {
@@ -952,6 +993,7 @@ public class Media3PlayerController implements Player.Listener {
             mPlayer.stop();
             mPlayer.clearMediaItems();
         }
+        releasePartialLease();
     }
 
     // ---------------------------------------------------------------------------------
@@ -1038,6 +1080,8 @@ public class Media3PlayerController implements Player.Listener {
             mPlayer.release();
             mPlayer = null;
         }
+        mPendingPartialLeaseId = null;
+        releasePartialLease();
         mHoldBase = null;
     }
 

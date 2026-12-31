@@ -110,7 +110,7 @@
             </intent-filter>
         </activity>
 
-        <!-- MeTube(fork): default launcher identity (black-and-white play icon). -->
+        <!-- MeTube(fork): default launcher identity (black-and-white YouTube-style icon). -->
         <activity-alias
             android:name="com.newtube.mobile.MeTubeLauncher"
             android:enabled="true"
@@ -126,14 +126,14 @@
             </intent-filter>
         </activity-alias>
 
-        <!-- MeTube(fork): optional cosmetic camouflage alias (classic YouTube label/icon).
-             Disabled until the user turns on Settings > General > "Show YouTube name and icon". -->
+        <!-- MeTube(fork): optional inconspicuous-mode alias (YouTube label and real red YouTube app icon).
+             Disabled until the user turns on Settings > General > "Inconspicuous mode". -->
         <activity-alias
             android:name="com.newtube.mobile.YouTubeLauncher"
             android:enabled="false"
             android:exported="true"
             android:icon="@mipmap/app_icon_alt"
-            android:label="@string/mobile_launcher_camouflage_label"
+            android:label="@string/mobile_launcher_inconspicuous_label"
             android:roundIcon="@mipmap/app_icon_alt"
             android:targetActivity="com.liskovsoft.smartyoutubetv2.tv.ui.main.SplashActivity">
             <intent-filter>

@@ -22,6 +22,8 @@ import androidx.media3.datasource.ResolvingDataSource;
 import androidx.media3.datasource.TransferListener;
 import androidx.media3.datasource.cache.Cache;
 import androidx.media3.datasource.cache.CacheDataSource;
+import com.newtube.mobile.downloads.PartialDownloadHub;
+import com.newtube.mobile.downloads.PartialMediaSourceFactory;
 import com.newtube.mobile.player.cronet.CronetDataSource;
 import androidx.media3.datasource.okhttp.OkHttpDataSource;
 import androidx.media3.exoplayer.dash.DashMediaSource;
@@ -1209,6 +1211,11 @@ public class Media3SourceFactory {
         }
 
         Uri uri = Uri.parse(urlList.get(0));
+        if (PartialDownloadHub.isPartialUri(urlList.get(0))) {
+            MediaSource partial = PartialMediaSourceFactory.create(mContext,
+                    PartialDownloadHub.idFromUri(urlList.get(0)));
+            return partial != null ? withLocalSubtitles(partial, localSubtitles) : null;
+        }
         if (isLocalUri(uri)) {
             // NEWTUBE(downloads): a downloaded file. The HTTP/cache tiers cannot open content://
             // or file:// - DefaultDataSource routes those to the content and file readers.
@@ -1256,6 +1263,10 @@ public class Media3SourceFactory {
         }
 
         Uri uri = Uri.parse(urlList.get(0));
+        if (PartialDownloadHub.isPartialUri(urlList.get(0))) {
+            return PartialMediaSourceFactory.create(mContext,
+                    PartialDownloadHub.idFromUri(urlList.get(0)));
+        }
         if (isLocalUri(uri)) {
             // NEWTUBE(downloads): a downloaded file. The HTTP/cache tiers cannot open content://
             // or file:// - DefaultDataSource routes those to the content and file readers.

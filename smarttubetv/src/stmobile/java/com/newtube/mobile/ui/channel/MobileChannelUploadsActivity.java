@@ -26,9 +26,11 @@ import com.liskovsoft.smartyoutubetv2.common.app.views.ChannelUploadsView;
 import com.liskovsoft.smartyoutubetv2.common.misc.MediaServiceManager;
 import com.liskovsoft.smartyoutubetv2.common.utils.LoadFailure;
 import com.liskovsoft.smartyoutubetv2.tv.R;
+import com.newtube.mobile.downloads.PlaylistDownloader;
 import com.newtube.mobile.ui.browse.VideoCardAdapter;
 import com.newtube.mobile.ui.common.FilteredPageTopUp;
 import com.newtube.mobile.ui.common.MobileActivity;
+import com.newtube.mobile.ui.common.MobileSnackbar;
 import com.newtube.mobile.ui.common.ShortsFilter;
 import com.newtube.mobile.ui.playback.MiniPlayerBridge;
 import com.newtube.mobile.ui.playback.MobileMiniPlayerController;
@@ -226,6 +228,11 @@ public class MobileChannelUploadsActivity extends MobileActivity
             }
 
             @Override
+            public void onDownload() {
+                downloadPlaylist();
+            }
+
+            @Override
             public void onRemoveWatched() {
                 removeWatched();
             }
@@ -325,6 +332,12 @@ public class MobileChannelUploadsActivity extends MobileActivity
 
         mPresenter.onVideoItemLongClicked(video);
         return true;
+    }
+
+    /** Download every item of this playlist in order via {@link PlaylistDownloader}. */
+    private void downloadPlaylist() {
+        Video opener = mPresenter != null ? mPresenter.getChannel() : null;
+        PlaylistDownloader.show(this, opener, mVideos);
     }
 
     /** Start from the first playable item, carrying this destination's playlist context. */
@@ -459,8 +472,7 @@ public class MobileChannelUploadsActivity extends MobileActivity
         }
 
         if (watched.isEmpty()) {
-            Snackbar.make(findViewById(android.R.id.content),
-                    R.string.mobile_playlist_remove_watched_none, Snackbar.LENGTH_SHORT).show();
+            MobileSnackbar.show(this, R.string.mobile_playlist_remove_watched_none);
             return;
         }
 
@@ -475,9 +487,8 @@ public class MobileChannelUploadsActivity extends MobileActivity
                     }
                     mAdapter.submitList(new ArrayList<>(mVideos));
                     updatePlayAllVisibility();
-                    Snackbar.make(findViewById(android.R.id.content),
-                            getString(R.string.mobile_playlist_remove_watched_done, watched.size()),
-                            Snackbar.LENGTH_SHORT).show();
+                    MobileSnackbar.show(this,
+                            getString(R.string.mobile_playlist_remove_watched_done, watched.size()));
                 })
                 .show();
     }
@@ -762,10 +773,9 @@ public class MobileChannelUploadsActivity extends MobileActivity
 
             if (!mVideos.isEmpty()) {
                 if (state != LoadFailure.EMPTY) {
-                    Snackbar.make(findViewById(android.R.id.content),
+                    MobileSnackbar.show(this,
                             state == LoadFailure.NO_CONNECTION
-                                    ? R.string.mobile_empty_no_connection : R.string.mobile_refresh_error,
-                            Snackbar.LENGTH_SHORT).show();
+                                    ? R.string.mobile_empty_no_connection : R.string.mobile_refresh_error);
                 }
                 return;
             }

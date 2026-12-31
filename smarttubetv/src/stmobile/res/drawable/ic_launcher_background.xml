@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- MeTube(fork) adaptive-icon background: plain black for the black-and-white play icon. -->
+<!-- MeTube adaptive-icon background: plain black, to pair with the black-and-white
+     YouTube-style badge in ic_launcher_foreground. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp"
     android:height="108dp"
