@@ -4,6 +4,17 @@ Cambios visibles para el usuario, en español. El historial completo de
 versiones anteriores está en [CHANGELOG.md](CHANGELOG.md) (en inglés).
 
 
+## 2.1.1 — 01-01-2027
+
+Una pequeña actualización de seguimiento de 2.1.0.
+
+### Cambiado
+
+- **Se quita "No recomendar canal".** El menú del vídeo ya no muestra "No
+  recomendar canal" y su interruptor desaparece de Ajustes; "No me interesa"
+  se mantiene. Los menús guardados por versiones anteriores se limpian
+  automáticamente.
+
 ## 2.1.0 — 31-12-2026
 
 Una gran actualización de comentarios para MeTube: descargas que crecen mientras

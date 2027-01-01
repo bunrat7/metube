@@ -61,7 +61,6 @@ public class VideoMenuPresenter extends BaseMenuPresenter {
     private Video mVideo;
     public static WeakReference<Video> sVideoHolder = new WeakReference<>(null);
     private boolean mIsNotInterestedButtonEnabled;
-    private boolean mIsNotRecommendChannelEnabled;
     private boolean mIsBlockChannelEnabled;
     private boolean mIsRemoveFromHistoryButtonEnabled;
     private boolean mIsRemoveFromSubscriptionsButtonEnabled;
@@ -186,7 +185,6 @@ public class VideoMenuPresenter extends BaseMenuPresenter {
 
         for (Long menuItem : MainUIData.instance(getContext()).getMenuItemsOrdered()) {
             if (menuItem == MainUIData.MENU_ITEM_NOT_INTERESTED
-                    || menuItem == MainUIData.MENU_ITEM_NOT_RECOMMEND_CHANNEL
                     || menuItem == MainUIData.MENU_ITEM_REMOVE_FROM_SUBSCRIPTIONS
                     || menuItem == MainUIData.MENU_ITEM_PLAYLIST_ORDER
                     || menuItem == MainUIData.MENU_ITEM_TOGGLE_HISTORY
@@ -560,7 +558,7 @@ public class VideoMenuPresenter extends BaseMenuPresenter {
         mDialogPresenter.appendSingleButton(
                 UiOptionItem.from(getContext().getString(R.string.not_interested), optionItem -> {
                     if (PhoneUi.isEnabled()) {
-                        sendFeedbackPhone(false);
+                        sendFeedbackPhone();
                         return;
                     }
 
@@ -613,81 +611,32 @@ public class VideoMenuPresenter extends BaseMenuPresenter {
         mDialogPresenter.closeDialog();
     }
 
-    private void appendNotRecommendChannelButton() {
-        if (mVideo == null || mVideo.mediaItem == null || (mVideo.mediaItem.getFeedbackToken2() == null && mVideo.mediaItem.getFeedbackEndpoint() == null)) {
-            return;
-        }
-
-        if ((!mVideo.belongsToHome() && !mVideo.belongsToShorts()) || !mIsNotRecommendChannelEnabled) {
-            return;
-        }
-
-        RxHelper.disposeActions(mNotInterestedAction);
-
-        mDialogPresenter.appendSingleButton(
-                UiOptionItem.from(getContext().getString(R.string.not_recommend_channel), optionItem -> {
-                    if (PhoneUi.isEnabled()) {
-                        sendFeedbackPhone(true);
-                        return;
-                    }
-
-                    if (mVideo.mediaItem.getFeedbackEndpoint() == null) {
-                        markAsNotRecommendChannel(mVideo.mediaItem.getFeedbackToken2());
-                    } else {
-                        mNotInterestedAction = mMediaItemService.getFeedbackTokensObserve(mVideo.mediaItem.getFeedbackEndpoint())
-                                .subscribe(
-                                        tokens -> {
-                                            if (tokens.size() == 2) {
-                                                markAsNotRecommendChannel(tokens.get(1));
-                                            }
-                                        },
-                                        error -> Log.e(TAG, "Mark as 'not interested' error: %s", error.getMessage())
-                                );
-                    }
-                }));
-    }
-
-    private void markAsNotRecommendChannel(String feedbackToken2) {
-        mNotInterestedAction = mMediaItemService.markAsNotInterestedObserve(feedbackToken2)
-                .subscribe(
-                        var -> {},
-                        error -> Log.e(TAG, "Mark as 'not interested' error: %s", error.getMessage()),
-                        () -> {
-                            if (mCallback != null) {
-                                mCallback.onItemAction(mVideo, VideoMenuCallback.ACTION_REMOVE);
-                            } else {
-                                MessageHelpers.showMessage(getContext(), R.string.you_wont_see_this_video);
-                            }
-                        }
-                );
-        mDialogPresenter.closeDialog();
-    }
-
     /**
-     * NEWTUBE(not-interested): the phone's "Not interested" and "Don't recommend channel". The menu
-     * closes on the tap, like every other phone menu action. The card leaves the feed once YouTube
-     * has taken the feedback, with a Snackbar saying so; when it has not, the card stays and the
-     * Snackbar says "Couldn't ...". There is no "Tell us why" step (the TV's reasons list): the
-     * first feedback call already records "Not interested".
+     * NEWTUBE(not-interested): the phone's "Not interested". The menu closes on the tap, like every
+     * other phone menu action. The card leaves the feed once YouTube has taken the feedback, with a
+     * Snackbar saying so; when it has not, the card stays and the Snackbar says "Couldn't ...".
+     * There is no "Tell us why" step (the TV's reasons list): the first feedback call already
+     * records "Not interested".
      *
      * <p>Home cards from today's TV answers carry no feedback tokens, only a long-press panel
-     * endpoint; its two tokens ("Not interested" first, then the confirmation of "Don't recommend
-     * channel") are fetched on the tap. The NetPath line carries the answer's status, never a token.
+     * endpoint; its first token is "Not interested" (the second is the channel-level option, which
+     * MeTube no longer offers), so the panel is fetched on the tap. The NetPath line carries the
+     * answer's status, never a token.
      */
-    private void sendFeedbackPhone(boolean channel) {
+    private void sendFeedbackPhone() {
         Video video = mVideo; // closeDialog() below may reset the presenter's state
         VideoMenuCallback callback = mCallback;
         closeDialog();
 
         MediaItem item = video.mediaItem;
         FeedbackEndpoint endpoint = item.getFeedbackEndpoint();
-        String line = "feedback " + (channel ? "dont-recommend" : "not-interested") + " video=" + video.videoId
+        String line = "feedback not-interested video=" + video.videoId
                 + " source=" + (endpoint != null ? "panel" : "card");
         long startMs = SystemClock.elapsedRealtime();
 
         Observable<String> token = endpoint == null
-                ? Observable.just(channel ? item.getFeedbackToken2() : item.getFeedbackToken())
-                : mMediaItemService.getFeedbackTokensObserve(endpoint).map(tokens -> pickPanelToken(tokens, channel));
+                ? Observable.just(item.getFeedbackToken())
+                : mMediaItemService.getFeedbackTokensObserve(endpoint).map(VideoMenuPresenter::pickPanelToken);
 
         RxHelper.disposeActions(mNotInterestedAction);
         mNotInterestedAction = token
@@ -704,7 +653,7 @@ public class VideoMenuPresenter extends BaseMenuPresenter {
                             if (callback != null) {
                                 callback.onItemAction(video, VideoMenuCallback.ACTION_REMOVE);
                             }
-                            confirm(getContext().getString(channel ? R.string.you_wont_see_this_channel : R.string.you_wont_see_this_video));
+                            confirm(getContext().getString(R.string.you_wont_see_this_video));
                         },
                         error -> {
                             NetPath.log(line + " code=-1 ok=false ms=" + (SystemClock.elapsedRealtime() - startMs)
@@ -714,13 +663,13 @@ public class VideoMenuPresenter extends BaseMenuPresenter {
                 );
     }
 
-    /** Upstream's order: the panel lists "Not interested" first, "Don't recommend channel" second. */
-    private static String pickPanelToken(List<String> tokens, boolean channel) {
-        if (tokens == null || tokens.size() != 2) {
-            throw new IllegalStateException("panel tokens=" + (tokens == null ? "none" : tokens.size()));
+    /** Upstream's order: the panel lists "Not interested" first; use that token only. */
+    private static String pickPanelToken(List<String> tokens) {
+        if (tokens == null || tokens.isEmpty()) {
+            throw new IllegalStateException("panel tokens=" + (tokens == null ? "none" : 0));
         }
 
-        return tokens.get(channel ? 1 : 0);
+        return tokens.get(0);
     }
 
     /**
@@ -1435,7 +1384,6 @@ public class VideoMenuPresenter extends BaseMenuPresenter {
         mIsShareQRLinkButtonEnabled = mainUIData.isMenuItemEnabled(MainUIData.MENU_ITEM_SHARE_QR_LINK);
         mIsShareEmbedLinkButtonEnabled = mainUIData.isMenuItemEnabled(MainUIData.MENU_ITEM_SHARE_EMBED_LINK);
         mIsNotInterestedButtonEnabled = mainUIData.isMenuItemEnabled(MainUIData.MENU_ITEM_NOT_INTERESTED);
-        mIsNotRecommendChannelEnabled = mainUIData.isMenuItemEnabled(MainUIData.MENU_ITEM_NOT_RECOMMEND_CHANNEL);
         mIsBlockChannelEnabled = mainUIData.isMenuItemEnabled(MainUIData.MENU_ITEM_BLOCK_CHANNEL);
         mIsRemoveFromHistoryButtonEnabled = mainUIData.isMenuItemEnabled(MainUIData.MENU_ITEM_REMOVE_FROM_HISTORY);
         mIsRemoveFromSubscriptionsButtonEnabled = mainUIData.isMenuItemEnabled(MainUIData.MENU_ITEM_REMOVE_FROM_SUBSCRIPTIONS);
@@ -1467,7 +1415,6 @@ public class VideoMenuPresenter extends BaseMenuPresenter {
         mMenuMapping.put(MainUIData.MENU_ITEM_RENAME_PLAYLIST, new MenuAction(this::appendRenamePlaylistButton, false));
         mMenuMapping.put(MainUIData.MENU_ITEM_ADD_TO_NEW_PLAYLIST, new MenuAction(this::appendSaveToButton, false));
         mMenuMapping.put(MainUIData.MENU_ITEM_NOT_INTERESTED, new MenuAction(this::appendNotInterestedButton, true));
-        mMenuMapping.put(MainUIData.MENU_ITEM_NOT_RECOMMEND_CHANNEL, new MenuAction(this::appendNotRecommendChannelButton, true));
         mMenuMapping.put(MainUIData.MENU_ITEM_REMOVE_FROM_SUBSCRIPTIONS, new MenuAction(() -> { appendRemoveFromSubscriptionsButton(); appendRemoveFromNotificationsButton(); }, true));
         mMenuMapping.put(MainUIData.MENU_ITEM_BLOCK_CHANNEL, new MenuAction(this::appendBlockChannelButton, false));
         mMenuMapping.put(MainUIData.MENU_ITEM_MARK_AS_WATCHED, new MenuAction(this::appendMarkAsWatchedButton, false));

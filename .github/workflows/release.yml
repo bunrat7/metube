@@ -181,6 +181,6 @@ jobs:
             fi
             gh release upload "$TAG" dist/* --clobber
           else
-            gh release create "$TAG" dist/* --draft --verify-tag --title "MeTube ${TAG#v}" \
+            gh release create "$TAG" dist/* --draft --verify-tag --title "$TAG" \
               --notes "Built by GitHub Actions run ${{ github.run_id }} from $TAG. Write the notes, then publish."
           fi

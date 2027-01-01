@@ -2,6 +2,17 @@
 
 All notable user-facing changes to NewTube, the phone app built on SmartTube.
 
+## 2.1.1 — 2027-01-01
+
+A small follow-up to 2.1.0.
+
+### Changed
+
+- **"Don't recommend channel" removed.** The video menu no longer shows
+  "Don't recommend channel" and its toggle is gone from Settings; "Not
+  interested" stays. Menus saved by earlier versions are cleaned up
+  automatically.
+
 ## 2.1.0 — 2026-12-31
 
 A large feedback update for MeTube: downloads that grow while you watch, whole

@@ -64,7 +64,9 @@ public class MainUIData extends DataChangeBase implements ProfileChangeListener 
     public static final long MENU_ITEM_SHARE_QR_LINK = 1L << 32;
     public static final long MENU_ITEM_PLAY_NEXT = 1L << 33;
     public static final long MENU_ITEM_RENAME_PLAYLIST = 1L << 34;
-    public static final long MENU_ITEM_NOT_RECOMMEND_CHANNEL = 1L << 35;
+    // Bit 35 belonged to the removed "Don't recommend channel" menu item. Kept only to strip it
+    // from configs persisted by earlier versions.
+    private static final long LEGACY_MENU_ITEM_NOT_RECOMMEND_CHANNEL = 1L << 35;
     public static final long MENU_ITEM_PLAY_FROM_START = 1L << 36;
     public static final long MENU_ITEM_BLOCK_CHANNEL = 1L << 37;
     public static final long MENU_ITEM_ADD_TO_WATCH_LATER = 1L << 38;
@@ -74,7 +76,7 @@ public class MainUIData extends DataChangeBase implements ProfileChangeListener 
     public static final int TOP_BUTTON_SEARCH = 1 << 2;
     public static final int TOP_BUTTON_DEFAULT = TOP_BUTTON_SEARCH | TOP_BUTTON_BROWSE_ACCOUNTS;
     public static final long UI_TWEAK_ROUNDED_CORNERS = 1;
-    public static final long MENU_ITEM_DEFAULT = MENU_ITEM_PIN_TO_SIDEBAR | MENU_ITEM_NOT_INTERESTED | MENU_ITEM_NOT_RECOMMEND_CHANNEL
+    public static final long MENU_ITEM_DEFAULT = MENU_ITEM_PIN_TO_SIDEBAR | MENU_ITEM_NOT_INTERESTED
             | MENU_ITEM_REMOVE_FROM_HISTORY | MENU_ITEM_BLOCK_CHANNEL | MENU_ITEM_MOVE_SECTION_UP | MENU_ITEM_MOVE_SECTION_DOWN
             | MENU_ITEM_RENAME_SECTION | MENU_ITEM_SAVE_REMOVE_PLAYLIST | MENU_ITEM_ADD_TO_PLAYLIST | MENU_ITEM_CREATE_PLAYLIST
             | MENU_ITEM_RENAME_PLAYLIST | MENU_ITEM_ADD_TO_NEW_PLAYLIST | MENU_ITEM_STREAM_REMINDER | MENU_ITEM_PLAYLIST_ORDER
@@ -88,7 +90,7 @@ public class MainUIData extends DataChangeBase implements ProfileChangeListener 
     private static final Long[] MENU_ITEM_DEFAULT_ORDER = {
             MENU_ITEM_EXIT_FROM_PIP, MENU_ITEM_PLAY_VIDEO, MENU_ITEM_PLAY_VIDEO_INCOGNITO, MENU_ITEM_PLAY_FROM_START, MENU_ITEM_REMOVE_FROM_HISTORY,
             MENU_ITEM_STREAM_REMINDER, MENU_ITEM_RECENT_PLAYLIST, MENU_ITEM_ADD_TO_WATCH_LATER, MENU_ITEM_ADD_TO_PLAYLIST, MENU_ITEM_CREATE_PLAYLIST,
-            MENU_ITEM_RENAME_PLAYLIST, MENU_ITEM_ADD_TO_NEW_PLAYLIST, MENU_ITEM_DOWNLOAD, MENU_ITEM_NOT_INTERESTED, MENU_ITEM_NOT_RECOMMEND_CHANNEL, MENU_ITEM_BLOCK_CHANNEL,
+            MENU_ITEM_RENAME_PLAYLIST, MENU_ITEM_ADD_TO_NEW_PLAYLIST, MENU_ITEM_DOWNLOAD, MENU_ITEM_NOT_INTERESTED, MENU_ITEM_BLOCK_CHANNEL,
             MENU_ITEM_REMOVE_FROM_SUBSCRIPTIONS, MENU_ITEM_MARK_AS_WATCHED, MENU_ITEM_PLAYLIST_ORDER, MENU_ITEM_PLAY_NEXT, MENU_ITEM_ADD_TO_QUEUE,
             MENU_ITEM_SHOW_QUEUE, MENU_ITEM_OPEN_PLAYLIST, MENU_ITEM_SUBSCRIBE, MENU_ITEM_EXCLUDE_FROM_CONTENT_BLOCK,
             MENU_ITEM_PIN_TO_SIDEBAR, MENU_ITEM_SAVE_REMOVE_PLAYLIST, MENU_ITEM_OPEN_DESCRIPTION, MENU_ITEM_OPEN_COMMENTS, MENU_ITEM_SHARE_LINK,
@@ -565,6 +567,12 @@ public class MainUIData extends DataChangeBase implements ProfileChangeListener 
         if (mMenuItems >>> 30 == 0b1) { // check leftmost bit (old format)
             int bits = 32 - 27;
             mMenuItems = mMenuItems << bits >>> bits; // remove auto enabled bits
+        }
+
+        // Drop the removed "Don't recommend channel" item from configs saved by earlier versions.
+        mMenuItems &= ~LEGACY_MENU_ITEM_NOT_RECOMMEND_CHANNEL;
+        if (mMenuItemsOrdered != null) {
+            mMenuItemsOrdered.removeAll(Collections.singleton(LEGACY_MENU_ITEM_NOT_RECOMMEND_CHANNEL));
         }
 
         if (mChannelCategorySorting == CHANNEL_SORTING_NAME2) {
