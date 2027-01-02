@@ -204,6 +204,126 @@ public final class SubtitlePriority {
                 preferOther, preferredOthers);
     }
 
+    /** Configured subtitle languages for downloads; unset defaults to the app language only. */
+    public static List<String> downloadLanguageCodes(@Nullable MeTubePrefs prefs,
+                                                     @Nullable Locale appLocale) {
+        if (prefs != null && prefs.hasExplicitDownloadSubtitleLanguages()) {
+            return prefs.getDownloadSubtitleLanguages();
+        }
+        List<String> defaults = new ArrayList<>();
+        Locale locale = appLocale != null ? appLocale : Locale.getDefault();
+        String code = languageKey(locale.getLanguage());
+        if (!code.isEmpty()) {
+            defaults.add(code);
+        }
+        return defaults;
+    }
+
+    /**
+     * Downloadable tracks (manual and auto-generated, never translated) limited to the allowed
+     * languages. Ordered by configured language first (app language leads), then manual before
+     * auto-generated within the same language, so "English" always outranks
+     * "English (auto-generated)". Stable for equal ranks.
+     */
+    public static List<MediaSubtitle> downloadableSubtitles(@Nullable List<MediaSubtitle> input,
+                                                             @Nullable List<String> allowedLanguages,
+                                                             @Nullable Locale appLocale) {
+        List<MediaSubtitle> matches = new ArrayList<>();
+        if (input == null || allowedLanguages == null || allowedLanguages.isEmpty()) {
+            return matches;
+        }
+        for (MediaSubtitle subtitle : input) {
+            if (subtitle == null || subtitle.getBaseUrl() == null
+                    || subtitle.getBaseUrl().contains("tlang=")
+                    || isTranslated(subtitle)) {
+                continue;
+            }
+            if (matchesAllowedLanguage(subtitle, allowedLanguages)) {
+                matches.add(subtitle);
+            }
+        }
+        List<RankedSubtitle> ranked = new ArrayList<>();
+        for (int i = 0; i < matches.size(); i++) {
+            MediaSubtitle subtitle = matches.get(i);
+            RankedSubtitle item = new RankedSubtitle();
+            item.subtitle = subtitle;
+            item.group = groupRank(subtitle);
+            item.language = downloadLanguageRank(subtitle, allowedLanguages, appLocale);
+            ranked.add(item);
+        }
+        Collections.sort(ranked, new Comparator<RankedSubtitle>() {
+            @Override
+            public int compare(RankedSubtitle a, RankedSubtitle b) {
+                int language = Integer.compare(a.language, b.language);
+                return language != 0 ? language : Integer.compare(a.group, b.group);
+            }
+        });
+        List<MediaSubtitle> result = new ArrayList<>(ranked.size());
+        for (RankedSubtitle item : ranked) {
+            result.add(item.subtitle);
+        }
+        return result;
+    }
+
+    private static int downloadLanguageRank(@Nullable MediaSubtitle subtitle,
+                                            @Nullable List<String> allowedLanguages,
+                                            @Nullable Locale appLocale) {
+        if (subtitle == null || allowedLanguages == null) {
+            return RANK_OTHER;
+        }
+        String base = baseLanguage(subtitle);
+        String code = subtitle.getLanguageCode();
+        if (appLocale != null && (matchesLanguage(base, code, appLocale.toLanguageTag())
+                || matchesLanguage(base, code, appLocale.getLanguage()))) {
+            return 0;
+        }
+        for (int i = 0; i < allowedLanguages.size(); i++) {
+            if (matchesLanguage(base, code, allowedLanguages.get(i))) {
+                return i + 1;
+            }
+        }
+        return RANK_OTHER;
+    }
+
+    private static boolean matchesAllowedLanguage(@Nullable MediaSubtitle subtitle,
+                                                  @Nullable List<String> allowedLanguages) {
+        if (subtitle == null || allowedLanguages == null) {
+            return false;
+        }
+        String base = baseLanguage(subtitle);
+        String code = subtitle.getLanguageCode();
+        for (String allowed : allowedLanguages) {
+            if (matchesLanguage(base, code, allowed)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** Distinct language groups in a sorted download list, preserving their order. */
+    public static List<String> distinctLanguages(@Nullable List<MediaSubtitle> subtitles) {
+        Map<String, Boolean> seen = new LinkedHashMap<>();
+        if (subtitles != null) {
+            for (MediaSubtitle subtitle : subtitles) {
+                if (subtitle == null) {
+                    continue;
+                }
+                String key = languageKey(firstNonEmpty(subtitle.getLanguageCode(), baseLanguage(subtitle)));
+                if (!key.isEmpty()) {
+                    seen.put(key, Boolean.TRUE);
+                }
+            }
+        }
+        return new ArrayList<>(seen.keySet());
+    }
+
+    private static String firstNonEmpty(@Nullable String first, @Nullable String second) {
+        if (first != null && !first.trim().isEmpty()) {
+            return first.trim();
+        }
+        return second != null ? second.trim() : "";
+    }
+
     /** Real tracks first, then app language, then preferred others; stable for ties. */
     public static List<MediaSubtitle> sortSubtitleOptions(@Nullable List<MediaSubtitle> input,
                                                           @Nullable Locale appLocale,

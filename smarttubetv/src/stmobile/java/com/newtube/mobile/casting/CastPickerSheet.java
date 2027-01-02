@@ -21,9 +21,9 @@ import com.google.android.material.bottomsheet.BottomSheetDialog;
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import com.google.android.material.textfield.TextInputLayout;
 import com.liskovsoft.mediaserviceinterfaces.CastSenderService;
-import com.liskovsoft.sharedutils.helpers.MessageHelpers;
 import com.liskovsoft.smartyoutubetv2.tv.R;
 import com.newtube.mobile.casting.castv2.CastV2Discovery;
+import com.newtube.mobile.ui.common.MobileSnackbar;
 
 import java.util.Collections;
 import java.util.List;
@@ -252,11 +252,11 @@ public class CastPickerSheet {
         boolean started = recommended ? mSessionManager.connectWithFallback(routes)
                 : mSessionManager.connect(routes.get(0));
         if (started) {
-            MessageHelpers.showMessage(mActivity,
-                    mActivity.getString(R.string.mobile_cast_connecting, routes.get(0).getName()));
             mDialog.dismiss();
+            MobileSnackbar.show(mActivity,
+                    mActivity.getString(R.string.mobile_cast_connecting, routes.get(0).getName()));
         } else {
-            MessageHelpers.showMessage(mActivity, R.string.mobile_cast_unavailable);
+            MobileSnackbar.show(mDialog, mActivity.getString(R.string.mobile_cast_unavailable));
         }
     }
 
@@ -334,7 +334,7 @@ public class CastPickerSheet {
                               TextInputLayout inputLayout, EditText input, RadioGroup apps, View progress) {
         CastSenderService sender = mSessionManager.getSender();
         if (sender == null) {
-            MessageHelpers.showMessage(mActivity, R.string.mobile_cast_unavailable);
+            MobileSnackbar.show(dialog, mActivity.getString(R.string.mobile_cast_unavailable));
             return;
         }
         if (mPairAction != null && !mPairAction.isDisposed()) return;

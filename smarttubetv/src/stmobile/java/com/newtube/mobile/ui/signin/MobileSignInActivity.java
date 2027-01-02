@@ -15,12 +15,12 @@ import androidx.annotation.Nullable;
 
 import com.google.android.material.button.MaterialButton;
 import com.google.android.material.card.MaterialCardView;
-import com.liskovsoft.sharedutils.helpers.MessageHelpers;
 import com.liskovsoft.smartyoutubetv2.common.app.presenters.YTSignInPresenter;
 import com.liskovsoft.smartyoutubetv2.common.app.views.SignInView;
 import com.liskovsoft.smartyoutubetv2.common.utils.Utils;
 import com.liskovsoft.smartyoutubetv2.tv.R;
 import com.newtube.mobile.ui.common.MobileActivity;
+import com.newtube.mobile.ui.common.MobileSnackbar;
 
 /**
  * Touch device-code sign-in screen - Wave 5 (ARCHITECTURE.md section 7, "Account-login seam"),
@@ -303,7 +303,7 @@ public class MobileSignInActivity extends MobileActivity implements SignInView {
         ClipboardManager clipboard = (ClipboardManager) getSystemService(Context.CLIPBOARD_SERVICE);
         if (clipboard != null) {
             clipboard.setPrimaryClip(ClipData.newPlainText(getString(R.string.mobile_signin_title), mUserCode));
-            MessageHelpers.showMessage(this, R.string.mobile_signin_code_copied);
+            MobileSnackbar.show(this, R.string.mobile_signin_code_copied);
         }
     }
 

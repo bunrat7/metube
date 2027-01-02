@@ -103,6 +103,22 @@ public class PlayerData extends DataChangeBase implements PlayerConstants, Profi
     private long mSleepTimerEndMs;
     private long mSleepTimerDurationMs;
     private boolean mSleepTimerAtVideoEnd;
+    /**
+     * NEWTUBE(sleep-timer): app-overridable hook for what happens when a timer runs out. The
+     * mobile shell closes the player, goes Home, shows a sleep popup and locks the phone; TV
+     * and everything else keep the legacy pause behavior. Not persisted.
+     */
+    private transient SleepTimerListener mSleepTimerListener;
+
+    public interface SleepTimerListener {
+        /**
+         * Called once when the sleep timer fires.
+         *
+         * @param atVideoEnd true when it was the "End of video" timer
+         * @return true when the listener handled the action; false falls back to pausing
+         */
+        boolean onSleepTimerTriggered(boolean atVideoEnd);
+    }
     private boolean mIsQualityInfoEnabled;
     private boolean mIsSpeedPerVideoEnabled;
     private boolean mIsTimeCorrectionEnabled;
@@ -781,11 +797,23 @@ public class PlayerData extends DataChangeBase implements PlayerConstants, Profi
 
     /** Pauses when the current video ends instead of after a duration. */
     public void setSleepTimerAtVideoEnd(boolean atEnd) {
+        // A timed timer must be turned off before "End of video" can be selected.
+        if (atEnd && mSleepTimerEndMs > 0) {
+            return;
+        }
         mSleepTimerAtVideoEnd = atEnd;
         if (atEnd) {
             mSleepTimerEndMs = 0;
             mSleepTimerDurationMs = 0;
         }
+    }
+
+    public void setSleepTimerListener(SleepTimerListener listener) {
+        mSleepTimerListener = listener;
+    }
+
+    public SleepTimerListener getSleepTimerListener() {
+        return mSleepTimerListener;
     }
 
     public boolean isSleepTimerAtVideoEnd() {

@@ -8,7 +8,7 @@ import android.net.NetworkCapabilities;
 import android.os.SystemClock;
 
 import com.liskovsoft.sharedutils.helpers.Helpers;
-import com.liskovsoft.sharedutils.helpers.MessageHelpers;
+import com.liskovsoft.smartyoutubetv2.common.utils.AppMessages;
 import com.liskovsoft.sharedutils.mylogger.Log;
 import com.liskovsoft.smartyoutubetv2.common.R;
 import com.liskovsoft.smartyoutubetv2.common.app.models.data.Video;
@@ -1420,7 +1420,7 @@ public class ErrorFixerController extends BasePlayerController implements OnLong
             mPinRescueVideoId = videoId;
 
             android.util.Log.d("NetPath", "rescue pin->auto reason=" + reason);
-            MessageHelpers.showLongMessage(getContext(),
+            AppMessages.showLongMessage(getContext(),
                     getContext().getString(R.string.msg_quality_pin_fallback, qualityLabel(pinnedVideo)));
             return;
         }
@@ -1430,7 +1430,7 @@ public class ErrorFixerController extends BasePlayerController implements OnLong
             mAudioPinRescueVideoId = videoId;
 
             android.util.Log.d("NetPath", "rescue audio-pin->default reason=" + reason);
-            MessageHelpers.showLongMessage(getContext(),
+            AppMessages.showLongMessage(getContext(),
                     getContext().getString(R.string.msg_audio_pin_fallback));
         }
     }

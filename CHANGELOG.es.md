@@ -4,6 +4,23 @@ Cambios visibles para el usuario, en español. El historial completo de
 versiones anteriores está en [CHANGELOG.md](CHANGELOG.md) (en inglés).
 
 
+## 2.1.2 — 02-01-2027
+
+Una actualización de seguimiento de 2.1.1 con Ajustes más claros, más opciones al descargar, mejoras del temporizador de sueño y reproducción más estable en Wi-Fi.
+
+### Nuevo
+
+- **Elige el audio y los subtítulos de la descarga.** Al descargar un vídeo ahora se elige primero el idioma del audio (si hay más de uno), después el idioma de los subtítulos y por último la calidad; los pasos con una sola opción se omiten. Los subtítulos manuales van antes que los generados automáticamente, y Ajustes → Descargas permite elegir qué idiomas de subtítulos se ofrecen (por defecto, el idioma de la app).
+- **El temporizador de sueño termina la sesión.** Cuando acaba un temporizador, se cierra la reproducción, la app vuelve al inicio, muestra un mensaje de buenas noches durante 10 segundos y se cierra; una opción permite bloquear el teléfono. "Fin del vídeo" actúa al terminar el vídeo sin deslizador y no se puede elegir mientras hay una cuenta atrás activa.
+- **Ajustes más claros.** Las opciones se agrupan en secciones Ver, App y Sistema con encabezados y etiquetas más claras, y todo sigue siendo buscable.
+- **Calidad estable en Wi-Fi.** En Wi-Fi o Ethernet, cuando la reproducción alcanza la máxima calidad disponible la mantiene mientras haya suficiente vídeo en búfer en vez de bajar de calidad al azar; en datos móviles se mantiene la reproducción adaptativa.
+
+### Cambiado
+
+- **Menú del engranaje del reproductor.** La fila de Ajustes desaparece; se mantienen calidad, subtítulos, velocidad y el resto de controles.
+- **Páginas de canal.** Se quita la línea de "última subida", se arregla la cabecera y se usa el banner real del canal en vez de la miniatura de un vídeo.
+- **Mensajes.** Los avisos y snackbars duran como máximo 3 segundos y se pueden cerrar deslizando.
+
 ## 2.1.1 — 01-01-2027
 
 Una pequeña actualización de seguimiento de 2.1.0.

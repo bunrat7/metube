@@ -14,7 +14,6 @@ import com.liskovsoft.mediaserviceinterfaces.CastSenderService;
 import com.liskovsoft.mediaserviceinterfaces.RemoteControlService;
 import com.liskovsoft.mediaserviceinterfaces.data.CastEvent;
 import com.liskovsoft.mediaserviceinterfaces.data.MediaItemFormatInfo;
-import com.liskovsoft.sharedutils.helpers.MessageHelpers;
 import com.liskovsoft.sharedutils.mylogger.Log;
 import com.liskovsoft.sharedutils.rx.RxHelper;
 import com.liskovsoft.smartyoutubetv2.tv.R;
@@ -23,6 +22,7 @@ import com.newtube.mobile.casting.castv2.CastV2Session;
 import com.newtube.mobile.casting.castv2.MdxScreenIdReader;
 import com.newtube.mobile.casting.proxy.CastProxyServer;
 import com.newtube.mobile.casting.proxy.MpdRewriter;
+import com.newtube.mobile.ui.common.MobileSnackbar;
 
 import java.io.IOException;
 import java.io.InputStream;
@@ -630,12 +630,12 @@ public class CastSessionManager {
         teardown();
         if (!plan.hasNext()) {
             notifyConnectingState();
-            if (reason != null) MessageHelpers.showMessage(mContext, reason);
+            if (reason != null) MobileSnackbar.show(mContext, reason);
             return false;
         }
         CastTarget target = plan.next();
         if (reason != null) {
-            MessageHelpers.showMessage(mContext, target.getReceiverApp() == CastTarget.ReceiverApp.SMARTTUBE
+            MobileSnackbar.show(mContext, target.getReceiverApp() == CastTarget.ReceiverApp.SMARTTUBE
                     ? R.string.mobile_cast_trying_smarttube
                     : target.getRoute() == CastTarget.Route.CAST_V2
                     ? R.string.mobile_cast_trying_direct
@@ -878,7 +878,7 @@ public class CastSessionManager {
                         .subscribe(ignored -> {}, error -> {
                             if (isCurrent(this) && videoId.equals(mExpectedPlaybackVideoId)) {
                                 String reason = mContext.getString(R.string.mobile_cast_receiver_no_playback);
-                                if (!maybeStartFallbackForLoad(reason)) MessageHelpers.showMessage(mContext, reason);
+                                if (!maybeStartFallbackForLoad(reason)) MobileSnackbar.show(mContext, reason);
                             }
                         });
             }
@@ -1249,7 +1249,7 @@ public class CastSessionManager {
             mState = RemoteControlService.STATE_IDLE;
             notifyState();
             if (!maybeStartFallbackForLoad(reason)) {
-                MessageHelpers.showMessage(mContext, reason);
+                MobileSnackbar.show(mContext, reason);
             }
         }
 

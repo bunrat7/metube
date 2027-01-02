@@ -7,11 +7,11 @@ import android.os.Looper;
 
 import androidx.annotation.Nullable;
 
+import com.liskovsoft.mediaserviceinterfaces.data.MediaFormat;
 import com.liskovsoft.mediaserviceinterfaces.data.MediaItemFormatInfo;
 import com.liskovsoft.mediaserviceinterfaces.data.MediaSubtitle;
 import com.liskovsoft.sharedutils.rx.RxHelper;
 import com.liskovsoft.smartyoutubetv2.common.app.models.data.Video;
-import com.liskovsoft.smartyoutubetv2.common.app.models.playback.ui.OptionItem;
 import com.liskovsoft.smartyoutubetv2.common.app.models.playback.ui.UiOptionItem;
 import com.liskovsoft.smartyoutubetv2.common.app.presenters.AppDialogPresenter;
 import com.liskovsoft.youtubeapi.service.YouTubeMediaItemService;
@@ -21,8 +21,11 @@ import com.newtube.mobile.ui.browse.MobileBrowseActivity;
 import com.newtube.mobile.ui.common.MetaSeparator;
 import com.newtube.mobile.ui.common.MobileSnackbar;
 import com.newtube.mobile.ui.common.SubtitlePriority;
+import com.newtube.mobile.ui.playback.AudioTrackLabel;
 
+import java.text.Collator;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 import java.util.Locale;
 
@@ -38,6 +41,27 @@ public final class DownloadPicker {
     private static final long SLOW_FETCH_NOTICE_MS = 700;
     /** A little over the action Snackbar's 4 s on screen. */
     private static final long REWORD_WINDOW_MS = 6_000;
+    /** Let the subtitle sheet finish closing before the quality sheet slides in. */
+    private static final long STEP_TRANSITION_MS = 180;
+
+    private static final class Request {
+        final Context context;
+        final Video video;
+        final String title;
+        final String author;
+        final String thumb;
+        final MediaItemFormatInfo info;
+
+        Request(Context context, Video video, String title, String author, String thumb,
+                MediaItemFormatInfo info) {
+            this.context = context;
+            this.video = video;
+            this.title = title;
+            this.author = author;
+            this.thumb = thumb;
+            this.info = info;
+        }
+    }
 
     @Nullable private static Disposable sFetch;
 
@@ -92,45 +116,109 @@ public final class DownloadPicker {
         String cardImage = video.getCardImageUrl();
         String thumb = cardImage != null && cardImage.startsWith("http") ? cardImage
                 : "https://i.ytimg.com/vi/" + video.videoId + "/hqdefault.jpg";
+        Request request = new Request(context, video, title, author, thumb, info);
 
+        // NEWTUBE(subtitles): download is three steps - audio language first (only when the video
+        // ships more than one downloadable language variant), subtitle language second, video
+        // quality last. The chosen audio track is paired with every video rung and is the
+        // audio-only row, so different language dubs can be downloaded separately.
+        List<MediaFormat> audioTracks = DownloadOptions.downloadableAudioTracks(info.getAdaptiveFormats());
+        if (audioTracks.size() > 1) {
+            showAudioLanguagePicker(request, audioTracks);
+        } else {
+            continueToSubtitles(request, audioTracks.isEmpty() ? null : audioTracks.get(0));
+        }
+    }
+
+    private static void showAudioLanguagePicker(Request request, List<MediaFormat> audioTracks) {
+        Context context = request.context;
+        AppDialogPresenter dialog = AppDialogPresenter.instance(context);
+        Handler main = new Handler(Looper.getMainLooper());
+        Locale appLocale = context.getResources().getConfiguration().getLocales().get(0);
+        Collator collator = Collator.getInstance(appLocale);
+        List<MediaFormat> sorted = new ArrayList<>(audioTracks);
+        sorted.sort((a, b) -> collator.compare(audioLanguageLabel(context, a),
+                audioLanguageLabel(context, b)));
+        for (MediaFormat track : sorted) {
+            String name = audioLanguageLabel(context, track);
+            dialog.appendSingleButton(UiOptionItem.from(name, optionItem -> {
+                dialog.closeDialog();
+                main.postDelayed(() -> continueToSubtitles(request, track), STEP_TRANSITION_MS);
+            }));
+        }
+        dialog.showDialog(context.getString(R.string.mobile_download_audio_language_title));
+    }
+
+    private static String audioLanguageLabel(Context context, MediaFormat track) {
+        String language = track.getLanguage();
+        return language == null || language.isEmpty()
+                ? context.getString(R.string.mobile_audio_default)
+                : AudioTrackLabel.format(context, language);
+    }
+
+    private static void continueToSubtitles(Request request, @Nullable MediaFormat audio) {
+        Context context = request.context;
+        MediaItemFormatInfo info = request.info;
+        // Only the configured download languages are offered (app language by default), with
+        // manual tracks ranked ahead of auto-generated ones for the same language. When just one
+        // language is available the language step is skipped and the best matching track is used.
+        MeTubePrefs prefs = MeTubePrefs.instance(context);
+        Locale appLocale = context.getResources().getConfiguration().getLocales().get(0);
+        List<String> allowed = SubtitlePriority.downloadLanguageCodes(prefs, appLocale);
+        List<MediaSubtitle> downloadable = SubtitlePriority.downloadableSubtitles(
+                info.getSubtitles(), allowed, appLocale);
+        if (downloadable.isEmpty()) {
+            showQualityPicker(request, audio, Collections.emptyList());
+            return;
+        }
+        boolean singleLanguage = allowed.size() <= 1
+                || SubtitlePriority.distinctLanguages(downloadable).size() <= 1;
+        if (singleLanguage) {
+            // The list is already sorted: manual ahead of auto-generated for the language.
+            MediaSubtitle best = downloadable.get(0);
+            showQualityPicker(request, audio, Collections.singletonList(DownloadSubtitle.from(best)));
+        } else {
+            showSubtitlePicker(request, audio, downloadable);
+        }
+    }
+
+    private static void showSubtitlePicker(Request request, @Nullable MediaFormat audio,
+                                           List<MediaSubtitle> downloadable) {
+        Context context = request.context;
+        AppDialogPresenter dialog = AppDialogPresenter.instance(context);
+        Handler main = new Handler(Looper.getMainLooper());
+        for (MediaSubtitle subtitle : downloadable) {
+            String name = SubtitlePriority.label(subtitle);
+            if (name.isEmpty()) {
+                name = subtitle.getLanguageCode();
+            }
+            final DownloadSubtitle chosen = DownloadSubtitle.from(subtitle);
+            dialog.appendSingleButton(UiOptionItem.from(name, optionItem -> {
+                dialog.closeDialog();
+                main.postDelayed(() -> showQualityPicker(request, audio,
+                        Collections.singletonList(chosen)), STEP_TRANSITION_MS);
+            }));
+        }
+        dialog.appendSingleButton(UiOptionItem.from(
+                context.getString(R.string.mobile_download_no_subtitles), optionItem -> {
+                    dialog.closeDialog();
+                    main.postDelayed(() -> showQualityPicker(request, audio,
+                            Collections.emptyList()), STEP_TRANSITION_MS);
+                }));
+        dialog.showDialog(context.getString(R.string.mobile_download_subtitles_title));
+    }
+
+    private static void showQualityPicker(Request request, @Nullable MediaFormat audio,
+                                          List<DownloadSubtitle> subtitles) {
+        Context context = request.context;
+        Video video = request.video;
+        String title = request.title;
+        String author = request.author;
+        String thumb = request.thumb;
         AppDialogPresenter dialog = AppDialogPresenter.instance(context);
         DownloadRegistry registry = DownloadRegistry.instance(context);
-
-        // NEWTUBE(subtitles): the caption tracks the answer offers - manual and auto-generated - as
-        // an optional multi-select block above the quality rungs (issue #55). Auto-translated
-        // tracks carry a tlang query (YouTube answers with one per language, ~200 rows), so they
-        // are skipped here: they would bury the quality rungs and are reachable from the player.
-        // Nothing is checked by default.
-        List<OptionItem> subtitleOptions = new ArrayList<>();
-        if (info.getSubtitles() != null && !info.getSubtitles().isEmpty()) {
-            MeTubePrefs subtitlePrefs = MeTubePrefs.instance(context);
-            Locale appLocale = context.getResources().getConfiguration().getLocales().get(0);
-            List<MediaSubtitle> downloadable = new ArrayList<>();
-            for (MediaSubtitle subtitle : info.getSubtitles()) {
-                if (subtitle == null || subtitle.getBaseUrl() == null
-                        || subtitle.getBaseUrl().contains("tlang=")) {
-                    continue;
-                }
-                downloadable.add(subtitle);
-            }
-            // Real subtitles first regardless of language, then the app language, then the
-            // optional preferred languages, then the rest.
-            downloadable = SubtitlePriority.sortSubtitleOptions(downloadable, appLocale,
-                    subtitlePrefs.isSubtitlePrioritizeOtherLanguagesEnabled(),
-                    subtitlePrefs.getSubtitleOtherLanguages());
-            for (MediaSubtitle subtitle : downloadable) {
-                String name = SubtitlePriority.label(subtitle);
-                if (name.isEmpty()) {
-                    name = subtitle.getLanguageCode();
-                }
-                subtitleOptions.add(UiOptionItem.from(name, subtitle.getLanguageCode(),
-                        optionItem -> { }, false, subtitle));
-            }
-            if (!subtitleOptions.isEmpty()) {
-                dialog.appendCheckedCategory(
-                        context.getString(R.string.mobile_download_subtitles), subtitleOptions);
-            }
-        }
+        List<DownloadOption> options = DownloadOptions.build(
+                request.info.getAdaptiveFormats(), request.info.getUrlFormats(), audio);
 
         for (DownloadOption option : options) {
             String label = option.isAudioOnly()
@@ -140,7 +228,8 @@ public final class DownloadPicker {
             String size = DownloadOptions.formatBytes(option.totalBytes);
             String description = size.isEmpty() ? format : format + MetaSeparator.DOT + size;
 
-            DownloadItem existing = registry.findDone(video.videoId, option.kind);
+            DownloadItem existing = registry.findDone(video.videoId, option.kind,
+                    DownloadOptions.audioTrackKey(option.audio));
             boolean alreadyHere = existing != null && (option.isAudioOnly()
                     || (existing.qualityLabel != null && existing.qualityLabel.equals(option.qualityLabel)));
             if (alreadyHere) {
@@ -157,7 +246,7 @@ public final class DownloadPicker {
                     return;
                 }
                 DownloadItem item = DownloadItem.create(video.videoId, title != null ? title : video.videoId,
-                        author, thumb, option, selectedSubtitles(subtitleOptions));
+                        author, thumb, option, subtitles);
                 MobileDownloadService.enqueue(context, item);
                 // NEWTUBE(snackbar): confirm with the size, and a way to the Downloads tab.
                 String started = size.isEmpty()
@@ -170,16 +259,6 @@ public final class DownloadPicker {
         }
 
         dialog.showDialog(context.getString(R.string.dialog_download));
-    }
-
-    private static List<DownloadSubtitle> selectedSubtitles(List<OptionItem> options) {
-        List<DownloadSubtitle> result = new ArrayList<>();
-        for (OptionItem option : options) {
-            if (option.isSelected() && option.getData() instanceof MediaSubtitle) {
-                result.add(DownloadSubtitle.from((MediaSubtitle) option.getData()));
-            }
-        }
-        return result;
     }
 
     /**

@@ -167,6 +167,10 @@ public class MobileMainApplication extends MainApplication {
         // global exception handler and every other View->Activity mapping.
         super.onCreate();
 
+        // TRANSIENT MESSAGES (mobile-only): install the Snackbar sink + screen tracker before any
+        // screen exists, so shared confirmations are capped/swipeable from the very beginning.
+        com.newtube.mobile.ui.common.MobileSnackbar.install(this);
+
         // MeTube(fork): sync the phone privacy policy switches before any playback/analytics call.
         com.newtube.mobile.prefs.MeTubePrefs.instance(this);
         // MeTube(fork): keep the launcher alias (MeTube vs inconspicuous YouTube mode) in sync.

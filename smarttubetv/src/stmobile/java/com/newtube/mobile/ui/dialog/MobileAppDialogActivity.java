@@ -25,7 +25,6 @@ import androidx.core.view.WindowInsetsCompat;
 import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 
-import com.liskovsoft.sharedutils.helpers.MessageHelpers;
 import com.liskovsoft.smartyoutubetv2.common.app.models.playback.ui.OptionCategory;
 import com.liskovsoft.smartyoutubetv2.common.app.models.playback.ui.OptionItem;
 import com.liskovsoft.smartyoutubetv2.common.app.presenters.AppDialogPresenter;
@@ -33,6 +32,7 @@ import com.liskovsoft.smartyoutubetv2.common.app.views.AppDialogView;
 import com.liskovsoft.smartyoutubetv2.tv.R;
 import com.newtube.mobile.ui.common.MobileActivity;
 import com.newtube.mobile.ui.common.MobileSheets;
+import com.newtube.mobile.ui.common.MobileSnackbar;
 import com.newtube.mobile.ui.common.Motion;
 
 import java.util.ArrayList;
@@ -174,7 +174,7 @@ public class MobileAppDialogActivity extends MobileActivity implements AppDialog
                 if (required != null) {
                     for (OptionItem requiredItem : required) {
                         if (requiredItem != null && !requiredItem.isSelected()) {
-                            MessageHelpers.showMessage(MobileAppDialogActivity.this,
+                            MobileSnackbar.showHere(MobileAppDialogActivity.this,
                                     getString(R.string.require_checked, requiredItem.getTitle()));
                         }
                     }

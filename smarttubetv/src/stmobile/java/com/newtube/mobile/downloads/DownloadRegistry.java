@@ -122,6 +122,21 @@ public final class DownloadRegistry {
         return null;
     }
 
+    /**
+     * A finished download of this video, kind and audio language variant (so a Spanish audio
+     * download does not mark the English one, or the video copy, as already here).
+     */
+    @Nullable
+    public synchronized DownloadItem findDone(String videoId, int kind, @Nullable String audioTrack) {
+        for (DownloadItem item : mItems) {
+            if (item.isDone() && item.videoId.equals(videoId) && item.kind == kind
+                    && DownloadOptions.sameAudioTrackKey(item.audioTrack, audioTrack)) {
+                return item;
+            }
+        }
+        return null;
+    }
+
     /** The queued/running download of this video, if any - video file or audio track alike. */
     @Nullable
     public synchronized DownloadItem findActive(String videoId) {

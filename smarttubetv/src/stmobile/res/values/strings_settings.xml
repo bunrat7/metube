@@ -24,16 +24,18 @@
     <!-- Top level -->    <string name="mobile_settings_account">Account</string>
     <string name="mobile_settings_account_signed_out">Not signed in · Sign in to see your subscriptions</string>
     <string name="mobile_settings_account_switch">Switch or manage accounts</string>
+    <string name="mobile_settings_group_watch">Watch</string>
     <string name="mobile_settings_group_app">App</string>
+    <string name="mobile_settings_group_system">System</string>
     <string name="mobile_settings_group_video">Video and audio</string>
-    <string name="mobile_settings_group_other">Other</string>
+    <string name="mobile_settings_group_other">System</string>
     <string name="mobile_settings_general">General</string>
     <string name="mobile_settings_general_summary">Theme, language, start screen</string>
     <string name="mobile_settings_open_links">Open YouTube links</string>
     <string name="mobile_settings_open_links_on">Default for YouTube links</string>
     <string name="mobile_settings_open_links_off">Not the default — tap to choose</string>
     <string name="mobile_settings_open_links_note">Android asks you to confirm the change. This opens the system screen for %1$s; an app cannot make itself the default.</string>
-    <string name="mobile_settings_general_summary_value">%1$s theme, language, start screen</string>
+    <string name="mobile_settings_general_summary_value">%1$s theme · %2$s</string>
     <string name="mobile_settings_theme_system_short">System</string>
     <string name="mobile_settings_theme_light_short">Light</string>
     <string name="mobile_settings_theme_dark_short">Dark</string>
@@ -44,9 +46,11 @@
     <string name="mobile_settings_playback">Playback</string>
     <string name="mobile_settings_playback_summary">Autoplay, background play, speed</string>
     <string name="mobile_settings_quality">Video quality</string>
+    <string name="mobile_settings_quality_summary">Default quality and audio</string>
     <string name="mobile_settings_captions">Captions</string>
     <string name="mobile_settings_captions_summary">Style, size and position</string>
     <string name="mobile_settings_sponsorblock_on">On · skips sponsors and intros</string>
+    <string name="mobile_settings_dearrow_summary">Better titles and thumbnails</string>
     <string name="mobile_settings_dearrow_both">Better titles and thumbnails</string>
     <string name="mobile_settings_dearrow_titles_only">Better titles</string>
     <string name="mobile_settings_dearrow_thumbnails_only">Better thumbnails</string>
@@ -57,6 +61,10 @@
     <string name="mobile_settings_about">About</string>
 
     <!-- General -->
+    <string name="mobile_settings_group_appearance">Appearance</string>
+    <string name="mobile_settings_group_language">Language and region</string>
+    <string name="mobile_settings_group_start">Startup</string>
+    <string name="mobile_settings_group_launcher">Home screen</string>
     <string name="mobile_settings_language">Language</string>
     <string name="mobile_settings_country">Location</string>
     <string name="mobile_settings_start_screen">Start screen</string>
@@ -67,6 +75,9 @@
     <string name="mobile_settings_24_hour_summary">For the start times of premieres and live streams</string>
 
     <!-- Tabs and feeds -->
+    <string name="mobile_settings_group_navigation">Navigation</string>
+    <string name="mobile_settings_group_lists">Lists and thumbnails</string>
+    <string name="mobile_settings_group_channel">Channel pages</string>
     <string name="mobile_settings_tabs">Tabs</string>
     <string name="mobile_settings_tabs_summary">Choose what shows in the bottom bar and in You</string>
     <string name="mobile_settings_tabs_bottom_bar">Bottom bar</string>
@@ -160,6 +171,8 @@
     <string name="mobile_settings_playlists_style_rows">All their videos, one after another</string>
 
     <!-- History and privacy -->
+    <string name="mobile_settings_privacy_history">History</string>
+    <string name="mobile_settings_privacy_search">Search history</string>
     <string name="mobile_settings_watch_history">Watch history</string>
     <string name="mobile_settings_watch_history_auto">Follow my YouTube setting</string>
     <string name="mobile_settings_watch_history_auto_desc">Saved if your YouTube account keeps history</string>
@@ -191,6 +204,9 @@
     <string name="mobile_settings_backup_note">A backup contains only your MeTube settings and preferences. It does not include downloaded videos, subtitles or other files, and nothing from your YouTube account such as subscriptions or history.</string>
 
     <!-- Playback -->
+    <string name="mobile_settings_group_playback">Playback</string>
+    <string name="mobile_settings_group_speed">Playback speed</string>
+    <string name="mobile_settings_group_sleep">Sleep</string>
     <string name="mobile_settings_video_ends">When a video ends</string>
     <string name="mobile_settings_video_ends_next">Play the next video</string>
     <string name="mobile_settings_video_ends_repeat">Repeat the video</string>
@@ -216,6 +232,13 @@
     <string name="mobile_settings_natural_voice_summary">Keeps voices at their normal pitch when you speed up or slow down</string>
     <string name="mobile_settings_sleep_timer">Sleep timer</string>
     <string name="mobile_settings_sleep_timer_summary">Pauses %1$s after you open a video</string>
+    <string name="mobile_settings_sleep_auto_pause">Auto-pause after opening</string>
+    <string name="mobile_settings_sleep_auto_pause_summary">Pauses %1$s after you open a video</string>
+    <string name="mobile_settings_sleep_auto_pause_note">For a one-time timer, use the Sleep timer button in the player.</string>
+    <string name="mobile_settings_sleep_lock_phone">Lock phone when sleep timer ends</string>
+    <string name="mobile_settings_sleep_lock_phone_on">On · the phone locks after the sleep popup</string>
+    <string name="mobile_settings_sleep_lock_phone_off">Off · the app closes, the phone stays unlocked</string>
+    <string name="mobile_settings_sleep_lock_phone_explain">MeTube uses device admin only to lock the screen when the sleep timer ends. It cannot erase or change your phone.</string>
     <string name="mobile_settings_audio_focus">Pause for other sounds</string>
     <string name="mobile_settings_audio_focus_summary">Pauses for calls and other apps\' audio. Applies to the next video you open</string>
     <string name="mobile_settings_cast_button">Show cast button</string>
@@ -249,6 +272,7 @@
     <string name="mobile_settings_quality_data_saver_note">With Android\'s Data Saver on, MeTube buffers less on mobile data.</string>
 
     <!-- Captions -->
+    <string name="mobile_settings_group_behavior">Behavior</string>
     <string name="mobile_settings_caption_style">Style</string>
     <string name="mobile_settings_caption_size">Size</string>
     <string name="mobile_settings_caption_position">Distance from the bottom</string>
@@ -337,6 +361,13 @@
     <!-- Downloads (issues #55, #199) -->
     <string name="mobile_settings_downloads">Downloads</string>
     <string name="mobile_settings_downloads_summary">Offline details and subtitles</string>
+    <string name="mobile_settings_download_subtitles_group">Subtitles</string>
+    <string name="mobile_settings_download_subtitle_languages">Subtitle languages to download</string>
+    <string name="mobile_settings_download_subtitle_languages_note">The download picker offers subtitles in these languages. Keep only your app language to skip the subtitle step. Manual subtitles always come before auto-generated ones.</string>
+    <string name="mobile_settings_download_subtitle_languages_none">None</string>
+    <string name="mobile_settings_download_subtitle_languages_default">%1$s (default)</string>
+    <string name="mobile_settings_download_subtitle_languages_reset">Reset</string>
+    <string name="mobile_settings_download_extras_group">Extra details to save</string>
     <string name="mobile_settings_download_extras_note">Saved with new downloads only. Everything here is off until you turn it on; a download never contacts YouTube for them otherwise.</string>
     <string name="mobile_settings_download_likes">Save likes and dislikes</string>
     <string name="mobile_settings_download_likes_summary">Shows the counts on the video\'s offline page</string>

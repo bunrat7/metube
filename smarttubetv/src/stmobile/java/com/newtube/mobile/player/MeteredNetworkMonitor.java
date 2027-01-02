@@ -56,11 +56,15 @@ final class MeteredNetworkMonitor {
     private static volatile boolean sMetered;
     /** Data Saver is on and restricts this app (RESTRICT_BACKGROUND_STATUS_ENABLED). */
     private static volatile boolean sDataSaver;
+    /** The default network is Wi-Fi or Ethernet (the quality-hold policy's gate). */
+    private static volatile boolean sWifiOrEthernet;
     private static volatile boolean sKnown;
     /** Test seam: when set, wins over the live value (the live thread may still write under it). */
     @Nullable private static volatile Boolean sTestOverride;
     /** Test seam for the Data Saver half, same contract. */
     @Nullable private static volatile Boolean sDataSaverTestOverride;
+    /** Test seam for the Wi-Fi/Ethernet half, same contract. */
+    @Nullable private static volatile Boolean sWifiOrEthernetTestOverride;
     private static boolean sStarted;
 
     private MeteredNetworkMonitor() {
@@ -81,6 +85,15 @@ final class MeteredNetworkMonitor {
     /** The buffer ceiling's gate: metered AND Data Saver restricting this app. */
     static boolean shouldSaveData() {
         return isMetered() && isDataSaverOn();
+    }
+
+    /**
+     * Cheap: a volatile read. True while the default network is Wi-Fi or Ethernet - the
+     * quality-hold gate. Unknown/failed registration reads false (stock ABR), never the reverse.
+     */
+    static boolean isWifiOrEthernet() {
+        Boolean override = sWifiOrEthernetTestOverride;
+        return override != null ? override : sWifiOrEthernet;
     }
 
     /** For logs: "metered=y dataSaver=n"; "pending" until the background registration reported. */
@@ -124,7 +137,7 @@ final class MeteredNetworkMonitor {
         final ConnectivityManager cm = manager;
         registerDataSaverReceiver(context, cm);
         try {
-            update(isMetered(cm.getNetworkCapabilities(cm.getActiveNetwork())), "start");
+            update(cm.getNetworkCapabilities(cm.getActiveNetwork()), "start");
             cm.registerDefaultNetworkCallback(new ConnectivityManager.NetworkCallback() {
                 @Nullable private Network mCurrent;
 
@@ -137,7 +150,7 @@ final class MeteredNetworkMonitor {
                     // from inside a callback can race it (documented NetworkCallback caveat). Only
                     // API 24/25, which do not guarantee that follow-up, need the query.
                     if (android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.O) {
-                        update(isMetered(cm.getNetworkCapabilities(network)), "available");
+                        update(cm.getNetworkCapabilities(network), "available");
                     }
                 }
 
@@ -146,7 +159,7 @@ final class MeteredNetworkMonitor {
                     synchronized (this) {
                         mCurrent = network;
                     }
-                    update(isMetered(capabilities), "capabilities");
+                    update(capabilities, "capabilities");
                     // NEWTUBE(media-path): a roaming flip re-scopes this network's verdicts.
                     MediaPathRouting.onDefaultCapabilities(network, capabilities);
                 }
@@ -162,12 +175,12 @@ final class MeteredNetworkMonitor {
                         }
                         mCurrent = null;
                     }
-                    update(false, "lost");
+                    update(null, "lost");
                 }
             });
         } catch (RuntimeException e) {
             // SecurityException (no ACCESS_NETWORK_STATE) or a platform callback-limit failure.
-            update(false, "failed");
+            update(null, "failed");
             NetPath.log("buffer-cap network monitor failed error=" + e.getClass().getSimpleName());
         }
     }
@@ -210,13 +223,30 @@ final class MeteredNetworkMonitor {
                 && !capabilities.hasCapability(NET_CAPABILITY_TEMPORARILY_NOT_METERED);
     }
 
-    private static synchronized void update(boolean metered, String event) {
+    /** Pure: Wi-Fi or Ethernet transport (regardless of metered state). */
+    static boolean isWifiOrEthernet(@Nullable NetworkCapabilities capabilities) {
+        if (capabilities == null) {
+            return false;
+        }
+        return capabilities.hasTransport(NetworkCapabilities.TRANSPORT_WIFI)
+                || capabilities.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET);
+    }
+
+    private static synchronized void update(@Nullable NetworkCapabilities capabilities, String event) {
+        boolean metered = isMetered(capabilities);
+        boolean wifiOrEthernet = isWifiOrEthernet(capabilities);
         boolean previous = sMetered;
+        boolean previousWifiOrEthernet = sWifiOrEthernet;
         boolean first = !sKnown;
         sMetered = metered;
+        sWifiOrEthernet = wifiOrEthernet;
         sKnown = true;
         if (previous != metered || first) {
             publish(event);
+        }
+        if (previousWifiOrEthernet != wifiOrEthernet || first) {
+            NetPath.log("quality-hold network wifi=" + yn(wifiOrEthernet) + " event=" + event
+                    + " -> " + (wifiOrEthernet ? "on" : "off"));
         }
     }
 
@@ -242,5 +272,10 @@ final class MeteredNetworkMonitor {
     /** Test seam: pin the Data Saver half (null = live value again). */
     static void setDataSaverForTest(@Nullable Boolean dataSaver) {
         sDataSaverTestOverride = dataSaver;
+    }
+
+    /** Test seam: pin the Wi-Fi/Ethernet half (null = live value again). */
+    static void setWifiOrEthernetForTest(@Nullable Boolean wifiOrEthernet) {
+        sWifiOrEthernetTestOverride = wifiOrEthernet;
     }
 }

@@ -13,6 +13,7 @@ import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -33,9 +34,19 @@ public final class DownloadOptions {
 
     public static List<DownloadOption> build(@Nullable List<MediaFormat> adaptiveFormats,
                                              @Nullable List<MediaFormat> urlFormats) {
+        return build(adaptiveFormats, urlFormats, null);
+    }
+
+    /**
+     * Same as {@link #build(List, List)} with an explicit audio track (the language chosen in
+     * the download flow). A null choice keeps the default original-track pick.
+     */
+    public static List<DownloadOption> build(@Nullable List<MediaFormat> adaptiveFormats,
+                                             @Nullable List<MediaFormat> urlFormats,
+                                             @Nullable MediaFormat chosenAudio) {
         List<DownloadOption> result = new ArrayList<>();
 
-        MediaFormat audio = pickAudio(adaptiveFormats);
+        MediaFormat audio = chosenAudio != null ? chosenAudio : pickAudio(adaptiveFormats);
         Map<Integer, MediaFormat> videoByHeight = pickVideoRungs(adaptiveFormats);
 
         if (audio != null && !videoByHeight.isEmpty()) {
@@ -58,6 +69,36 @@ public final class DownloadOptions {
         }
 
         return result;
+    }
+
+    /**
+     * One downloadable AAC (non-DRC) track per language variant, in source order. This is the
+     * audio-language picker's list: a dubbed video ships several language variants sharing the
+     * same itag, and only H.264/AAC can be muxed into MP4 on the device.
+     */
+    public static List<MediaFormat> downloadableAudioTracks(@Nullable List<MediaFormat> formats) {
+        List<MediaFormat> result = new ArrayList<>();
+        if (formats == null) {
+            return result;
+        }
+        Map<String, MediaFormat> bestByVariant = new LinkedHashMap<>();
+        for (MediaFormat format : formats) {
+            if (!isAacAudio(format) || format.isDrc()) {
+                continue;
+            }
+            String language = format.getLanguage();
+            String key = language != null ? language : "";
+            MediaFormat current = bestByVariant.get(key);
+            if (current == null || audioScore(format) > audioScore(current)) {
+                bestByVariant.put(key, format);
+            }
+        }
+        result.addAll(bestByVariant.values());
+        return result;
+    }
+
+    private static long audioScore(MediaFormat format) {
+        return audioTrackRank(format) * 1_000_000_000L + bitrateOf(format);
     }
 
     /**
@@ -264,6 +305,49 @@ public final class DownloadOptions {
 
     /** {@link #audioTrackKey} of an audio format with neither a language tag nor a track id. */
     public static final String UNTAGGED_TRACK = "|";
+
+    /**
+     * Whether two {@link #audioTrackKey} values name the same language variant. A null stored
+     * key is a pre-1.15.1 item, which always resolved to the original/default track, so it
+     * matches those and nothing else. Two keys with a language tag compare by language (the
+     * track id is not promised to be stable across clients); untagged keys compare by id.
+     */
+    public static boolean sameAudioTrackKey(@Nullable String first, @Nullable String second) {
+        if (first == null || second == null) {
+            if (first == null && second == null) {
+                return true;
+            }
+            return isDefaultAudioTrackKey(first != null ? first : second);
+        }
+        String firstLanguage = languageOfTrackKey(first);
+        String secondLanguage = languageOfTrackKey(second);
+        if (!firstLanguage.isEmpty() || !secondLanguage.isEmpty()) {
+            return firstLanguage.equalsIgnoreCase(secondLanguage);
+        }
+        return idOfTrackKey(first).equalsIgnoreCase(idOfTrackKey(second));
+    }
+
+    private static boolean isDefaultAudioTrackKey(@Nullable String key) {
+        if (key == null) {
+            return true;
+        }
+        String language = languageOfTrackKey(key);
+        if (language.isEmpty()) {
+            String id = idOfTrackKey(key);
+            return id.isEmpty() || id.toLowerCase(Locale.US).endsWith(".4");
+        }
+        return "original".equals(audioVariantOf(language));
+    }
+
+    private static String languageOfTrackKey(String key) {
+        int bar = key.lastIndexOf('|');
+        return bar >= 0 ? key.substring(0, bar) : key;
+    }
+
+    private static String idOfTrackKey(String key) {
+        int bar = key.lastIndexOf('|');
+        return bar >= 0 ? key.substring(bar + 1) : "";
+    }
 
     /**
      * Whether a kept audio part must be thrown away before fetching {@code resolvedTrack}: the

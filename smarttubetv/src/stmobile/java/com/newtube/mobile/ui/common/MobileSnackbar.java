@@ -2,19 +2,25 @@ package com.newtube.mobile.ui.common;
 
 import android.app.Activity;
 import android.app.Application;
+import android.app.Dialog;
 import android.content.Context;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
 import android.os.SystemClock;
 import android.text.TextUtils;
+import android.view.MotionEvent;
+import android.view.VelocityTracker;
 import android.view.View;
+import android.view.ViewConfiguration;
+import android.view.animation.DecelerateInterpolator;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
 import com.google.android.material.snackbar.Snackbar;
 import com.liskovsoft.sharedutils.helpers.MessageHelpers;
+import com.liskovsoft.smartyoutubetv2.common.utils.AppMessages;
 import com.liskovsoft.smartyoutubetv2.tv.R;
 import com.newtube.mobile.ui.dialog.MobileAppDialogActivity;
 import com.newtube.mobile.ui.update.MobileUpdateActivity;
@@ -37,14 +43,16 @@ import java.lang.ref.WeakReference;
 public final class MobileSnackbar {
     private static final long PENDING_MAX_AGE_MS = 3_000;
     private static final long FALLBACK_TOAST_MS = 1_500;
-    /** Long enough to read and reach the action (Material: 4-10 s for a snackbar with an action). */
+    /** Hard ceiling for every transient confirmation, whatever a call site asks for. */
+    public static final int MAX_DURATION_MS = 3_000;
+    /** Long enough to read and reach the action. */
     private static final int ACTION_DURATION_MS = 2_200;
     private static final int PLAIN_DURATION_MS = 1_500;
     /**
      * A notice the person didn't just cause with a tap (an update finished downloading, the app was
-     * updated): they may be looking elsewhere, so it stays a little longer than a confirmation.
+     * updated): stays at the cap, but no longer than any other confirmation.
      */
-    public static final int NOTICE_DURATION_MS = 4_000;
+    public static final int NOTICE_DURATION_MS = MAX_DURATION_MS;
 
     private static boolean sInstalled;
     @Nullable private static WeakReference<Activity> sResumed;
@@ -75,6 +83,20 @@ public final class MobileSnackbar {
         // Card/section menu confirmations (pin to You, subscribe) come from the shared menu presenters.
         com.liskovsoft.smartyoutubetv2.common.app.presenters.dialogs.menu.BaseMenuPresenter.setConfirmationSink(
                 MobileSnackbar::show);
+        // Shared presenters/playback controllers use AppMessages; route those through this same
+        // capped, swipe-dismissible bar instead of a system Toast.
+        AppMessages.setSink(new AppMessages.Sink() {
+            @Override
+            public void show(Context context, CharSequence message, boolean isLong) {
+                MobileSnackbar.show(context, message, null, null,
+                        isLong ? NOTICE_DURATION_MS : 0);
+            }
+
+            @Override
+            public void cancel() {
+                MobileSnackbar.cancel();
+            }
+        });
         application.registerActivityLifecycleCallbacks(new Application.ActivityLifecycleCallbacks() {
             @Override
             public void onActivityResumed(@NonNull Activity activity) {
@@ -187,9 +209,17 @@ public final class MobileSnackbar {
         show(context, text, action, onAction, 0);
     }
 
-    /** @param durationMs 0 = the default for a message with/without an action */
+    /** @param durationMs 0 = the default for a message with/without an action; capped at 3 s */
     public static void show(Context context, CharSequence text, @Nullable CharSequence action,
                             @Nullable Runnable onAction, int durationMs) {
+        if (text == null) {
+            return;
+        }
+        if (Looper.myLooper() != Looper.getMainLooper()) {
+            new Handler(Looper.getMainLooper()).post(
+                    () -> show(context, text, action, onAction, durationMs));
+            return;
+        }
         Activity front = sResumed != null ? sResumed.get() : null;
         if (canHost(front)) {
             make(front, text, action, onAction, durationMs);
@@ -201,13 +231,69 @@ public final class MobileSnackbar {
         Pending pending = new Pending(text, action, onAction, durationMs);
         sPending = pending;
         deliverToUnpausedHostLater(pending);
-        Context app = context.getApplicationContext();
+        Context app = context != null ? context.getApplicationContext() : null;
         new Handler(Looper.getMainLooper()).postDelayed(() -> {
             if (sPending == pending) {
                 sPending = null;
-                MessageHelpers.showMessage(app, pending.text.toString());
+                if (app != null) {
+                    MessageHelpers.showMessage(app, pending.text.toString());
+                }
             }
         }, FALLBACK_TOAST_MS);
+    }
+
+    /**
+     * Shows on this screen even when it is a translucency sheet over another one - for an inline
+     * validation message that must stay above the dialog that raised it.
+     */
+    public static void showHere(@NonNull Activity activity, CharSequence text) {
+        if (text == null) {
+            return;
+        }
+        if (Looper.myLooper() != Looper.getMainLooper()) {
+            new Handler(Looper.getMainLooper()).post(() -> showHere(activity, text));
+            return;
+        }
+        if (!activity.isFinishing() && !activity.isDestroyed()) {
+            make(activity, text, null, null, 0);
+        }
+    }
+
+    /** Shows a message inside a Dialog window (e.g. a bottom sheet or alert still on screen). */
+    public static void show(@NonNull Dialog dialog, CharSequence text) {
+        if (text == null) {
+            return;
+        }
+        if (Looper.myLooper() != Looper.getMainLooper()) {
+            new Handler(Looper.getMainLooper()).post(() -> show(dialog, text));
+            return;
+        }
+        if (!dialog.isShowing()) {
+            return;
+        }
+        View root = dialog.findViewById(android.R.id.content);
+        if (root == null && dialog.getWindow() != null) {
+            root = dialog.getWindow().getDecorView();
+        }
+        if (root != null) {
+            make(root, null, text, null, null, 0);
+        }
+    }
+
+    /** Clears anything waiting or currently shown (shared "cancel toasts"). */
+    public static void cancel() {
+        if (Looper.myLooper() != Looper.getMainLooper()) {
+            new Handler(Looper.getMainLooper()).post(MobileSnackbar::cancel);
+            return;
+        }
+        sPending = null;
+        sPosted = null;
+        Snackbar last = sLast != null ? sLast.get() : null;
+        if (last != null) {
+            last.dismiss();
+        }
+        sLast = null;
+        sLastText = null;
     }
 
     /**
@@ -246,23 +332,180 @@ public final class MobileSnackbar {
         if (root == null) {
             return;
         }
-        Snackbar snackbar = Snackbar.make(root, text,
-                durationMs > 0 ? durationMs : action != null ? ACTION_DURATION_MS : PLAIN_DURATION_MS);
-        if (action != null && onAction != null) {
-            snackbar.setAction(action, v -> onAction.run());
-        }
-        sLast = new WeakReference<>(snackbar);
-        sLastText = text;
         // Above what sits at the bottom rather than over it: the docked mini-player card (its
         // pause button was covered for the whole message), else Browse's bottom nav.
+        View anchor = null;
         View mini = activity.findViewById(R.id.mobile_mini_player);
         View nav = activity.findViewById(R.id.mobile_bottom_nav);
         if (mini != null && mini.getVisibility() == View.VISIBLE) {
-            snackbar.setAnchorView(mini);
+            anchor = mini;
         } else if (nav != null && nav.getVisibility() == View.VISIBLE) {
-            snackbar.setAnchorView(nav);
+            anchor = nav;
         }
+        make(root, anchor, text, action, onAction, durationMs);
+    }
+
+    private static void make(View root, @Nullable View anchor, CharSequence text,
+                             @Nullable CharSequence action, @Nullable Runnable onAction,
+                             int durationMs) {
+        int resolvedDuration = durationMs > 0
+                ? durationMs
+                : action != null ? ACTION_DURATION_MS : PLAIN_DURATION_MS;
+        resolvedDuration = Math.min(resolvedDuration, MAX_DURATION_MS);
+        Snackbar snackbar = Snackbar.make(root, text, resolvedDuration);
+        if (action != null && onAction != null) {
+            snackbar.setAction(action, v -> onAction.run());
+        }
+        if (anchor != null) {
+            snackbar.setAnchorView(anchor);
+        }
+        installSwipeToDismiss(snackbar);
+        sLast = new WeakReference<>(snackbar);
+        sLastText = text;
         snackbar.show();
+    }
+
+    /**
+     * Material's swipe-dismiss only comes from a CoordinatorLayout behavior; the app's screens use
+     * other roots, so attach a light horizontal swipe listener to every Snackbar we create. Either
+     * direction (past distance or fling) throws it away; a short drag springs back.
+     */
+    private static void installSwipeToDismiss(Snackbar snackbar) {
+        View view = snackbar.getView();
+        Context context = view.getContext();
+        ViewConfiguration config = ViewConfiguration.get(context);
+        float density = context.getResources().getDisplayMetrics().density;
+        float minFling = Math.max(400f * density, config.getScaledMinimumFlingVelocity() * 2f);
+        view.setOnTouchListener(new SwipeDismissTouchListener(
+                snackbar, view, config.getScaledTouchSlop(), minFling, density));
+    }
+
+    private static final class SwipeDismissTouchListener implements View.OnTouchListener {
+        private static final long SETTLE_MS = 160;
+
+        private final Snackbar mSnackbar;
+        private final View mView;
+        private final int mTouchSlop;
+        private final float mMinFlingVelocity;
+        private final float mDensity;
+        private float mDownX;
+        private float mDownY;
+        private float mDragStartX;
+        private boolean mDragging;
+        @Nullable private VelocityTracker mVelocityTracker;
+
+        SwipeDismissTouchListener(Snackbar snackbar, View view, int touchSlop,
+                                  float minFlingVelocity, float density) {
+            mSnackbar = snackbar;
+            mView = view;
+            mTouchSlop = touchSlop;
+            mMinFlingVelocity = minFlingVelocity;
+            mDensity = density;
+        }
+
+        @Override
+        public boolean onTouch(View v, MotionEvent event) {
+            switch (event.getActionMasked()) {
+                case MotionEvent.ACTION_DOWN:
+                    recycleTracker();
+                    mVelocityTracker = VelocityTracker.obtain();
+                    mVelocityTracker.addMovement(event);
+                    mDownX = event.getRawX();
+                    mDownY = event.getRawY();
+                    mDragStartX = mView.getTranslationX();
+                    mDragging = false;
+                    return true;
+                case MotionEvent.ACTION_MOVE:
+                    if (mVelocityTracker == null) {
+                        return false;
+                    }
+                    mVelocityTracker.addMovement(event);
+                    float dx = event.getRawX() - mDownX;
+                    float dy = event.getRawY() - mDownY;
+                    if (!mDragging) {
+                        if (Math.abs(dx) > mTouchSlop && Math.abs(dx) > Math.abs(dy)) {
+                            mDragging = true;
+                            mView.animate().cancel();
+                            mDragStartX = mView.getTranslationX();
+                        } else {
+                            return true;
+                        }
+                    }
+                    mView.setTranslationX(mDragStartX + dx);
+                    return true;
+                case MotionEvent.ACTION_UP:
+                    float upDx = event.getRawX() - mDownX;
+                    float vx = 0f;
+                    if (mVelocityTracker != null) {
+                        mVelocityTracker.computeCurrentVelocity(1000);
+                        vx = mVelocityTracker.getXVelocity();
+                    }
+                    boolean dragged = mDragging;
+                    recycleTracker();
+                    mDragging = false;
+                    if (!dragged) {
+                        return true;
+                    }
+                    float width = Math.max(1f, mView.getWidth());
+                    float distanceThreshold = Math.max(width * 0.25f, 48f * mDensity);
+                    if (Math.abs(upDx) >= distanceThreshold
+                            || Math.abs(vx) >= mMinFlingVelocity) {
+                        float direction = (upDx != 0f ? upDx : vx) >= 0f ? 1f : -1f;
+                        animateOut(direction, width);
+                    } else {
+                        snapBack();
+                    }
+                    return true;
+                case MotionEvent.ACTION_CANCEL:
+                    boolean wasDragging = mDragging;
+                    recycleTracker();
+                    mDragging = false;
+                    if (wasDragging) {
+                        snapBack();
+                    }
+                    return true;
+                case MotionEvent.ACTION_POINTER_DOWN:
+                case MotionEvent.ACTION_POINTER_UP:
+                    // Ignore extra fingers; the primary pointer still owns the gesture.
+                    return true;
+                default:
+                    return true;
+            }
+        }
+
+        private void animateOut(float direction, float width) {
+            mView.animate().cancel();
+            float target = direction >= 0f
+                    ? width + 32f * mDensity
+                    : -(width + 32f * mDensity);
+            mView.animate()
+                    .translationX(target)
+                    .setDuration(SETTLE_MS)
+                    .setInterpolator(new DecelerateInterpolator())
+                    .withEndAction(() -> {
+                        if (mSnackbar.isShownOrQueued()) {
+                            mSnackbar.dismiss();
+                        }
+                    })
+                    .start();
+        }
+
+        private void snapBack() {
+            mView.animate().cancel();
+            mView.animate()
+                    .translationX(0f)
+                    .translationY(0f)
+                    .setDuration(SETTLE_MS)
+                    .setInterpolator(new DecelerateInterpolator())
+                    .start();
+        }
+
+        private void recycleTracker() {
+            if (mVelocityTracker != null) {
+                mVelocityTracker.recycle();
+                mVelocityTracker = null;
+            }
+        }
     }
 
     private static final class Pending {

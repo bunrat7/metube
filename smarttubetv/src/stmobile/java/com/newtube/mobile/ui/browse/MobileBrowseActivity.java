@@ -1,6 +1,8 @@
 package com.newtube.mobile.ui.browse;
 
 import android.Manifest;
+import android.app.admin.DevicePolicyManager;
+import android.content.ComponentName;
 import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.content.res.Configuration;
@@ -36,6 +38,7 @@ import androidx.media3.exoplayer.ExoPlayer;
 import com.google.android.material.badge.BadgeDrawable;
 import com.google.android.material.bottomnavigation.BottomNavigationView;
 import com.google.android.material.button.MaterialButton;
+import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import com.liskovsoft.mediaserviceinterfaces.data.MediaGroup;
 import com.liskovsoft.mediaserviceinterfaces.oauth.Account;
 import com.liskovsoft.sharedutils.helpers.Helpers;
@@ -125,6 +128,9 @@ public class MobileBrowseActivity extends MobileActivity
     private static final int REQUEST_POST_NOTIFICATIONS = 1;
     /** Intent action (download notifications) that lands on the Downloads tab. */
     public static final String ACTION_OPEN_DOWNLOADS = "com.newtube.mobile.OPEN_DOWNLOADS";
+    /** Intent action (sleep timer ended) that lands on Home and shows the sleep popup. */
+    public static final String ACTION_SLEEP_TIME = "com.newtube.mobile.SLEEP_TIME";
+    private static final long SLEEP_POPUP_MS = 10_000;
 
     /**
      * Preferred bottom-nav sections, in priority order. Matched primarily by
@@ -220,6 +226,12 @@ public class MobileBrowseActivity extends MobileActivity
     private final List<BrowseSection> mSections = new ArrayList<>();
     private final List<Video> mCurrentVideos = new ArrayList<>();
     private int mCurrentSectionId = -1;
+    private final android.os.Handler mSleepHandler =
+            new android.os.Handler(android.os.Looper.getMainLooper());
+    private final Runnable mFinishSleepRunnable = this::finishSleepTime;
+    private final Runnable mShowSleepRunnable = this::showSleepTimePopup;
+    private androidx.appcompat.app.AlertDialog mSleepDialog;
+    private boolean mSleepPopupShowing;
     private boolean mProgressShowing;
     private boolean mResumed;
     private ContentFilter.FilterState mFilterState;
@@ -284,6 +296,7 @@ public class MobileBrowseActivity extends MobileActivity
         // while it is the section on screen; see onDownloadsChanged.
         DownloadRegistry.instance(this).addListener(mDownloadsListener);
         handleOpenDownloads(getIntent());
+        handleSleepTime(getIntent());
 
         // NEWTUBE(fork): feed blocklist / watched-mode changes made from Settings or the menu
         // (Browse is paused while either is open, so onResume catches up through the snapshot).
@@ -1687,6 +1700,66 @@ public class MobileBrowseActivity extends MobileActivity
         openPendingDownloads();
     }
 
+    /** Sleep timer fired: switch to Home and show the 10-second sleep popup. */
+    private void handleSleepTime(Intent intent) {
+        if (intent == null || !ACTION_SLEEP_TIME.equals(intent.getAction())) {
+            return;
+        }
+        intent.setAction(null); // consume: a rotation must not re-open the popup
+        mSectionFromYou = false;
+        hideYouPanel();
+        if (mCurrentSectionId != MediaGroup.TYPE_HOME) {
+            onSectionChosen(MediaGroup.TYPE_HOME);
+        } else {
+            syncNavHighlight(MediaGroup.TYPE_HOME);
+            onYouPanelToggled();
+        }
+        // Posted so the popup opens on the first resumed frame, never mid-onCreate.
+        mSleepHandler.post(mShowSleepRunnable);
+    }
+
+    private void showSleepTimePopup() {
+        if (mSleepPopupShowing || isFinishing() || isDestroyed()) {
+            return;
+        }
+        mSleepPopupShowing = true;
+        mSleepDialog = new MaterialAlertDialogBuilder(this)
+                .setTitle(R.string.mobile_sleep_popup_title)
+                .setMessage(R.string.mobile_sleep_popup_message)
+                .setCancelable(false)
+                .create();
+        mSleepDialog.show();
+        mSleepHandler.postDelayed(mFinishSleepRunnable, SLEEP_POPUP_MS);
+    }
+
+    /** Popup's 10 seconds are up: close the app and lock the phone if device admin allows it. */
+    private void finishSleepTime() {
+        mSleepHandler.removeCallbacks(mFinishSleepRunnable);
+        if (mSleepDialog != null && mSleepDialog.isShowing()) {
+            try {
+                mSleepDialog.dismiss();
+            } catch (Exception ignored) {
+            }
+        }
+        mSleepDialog = null;
+        finishAndRemoveTask();
+        lockDeviceIfPossible();
+    }
+
+    private void lockDeviceIfPossible() {
+        try {
+            DevicePolicyManager dpm =
+                    (DevicePolicyManager) getSystemService(DEVICE_POLICY_SERVICE);
+            ComponentName admin = new ComponentName(this,
+                    com.newtube.mobile.ui.common.SleepDeviceAdminReceiver.class);
+            if (dpm != null && dpm.isAdminActive(admin)) {
+                dpm.lockNow();
+            }
+        } catch (Exception ignored) {
+            // Best-effort: device admin may not have been granted.
+        }
+    }
+
     private void openPendingDownloads() {
         if (!mPendingDownloadsOpen) {
             return;
@@ -2057,10 +2130,20 @@ public class MobileBrowseActivity extends MobileActivity
         super.onNewIntent(intent);
         setIntent(intent);
         handleOpenDownloads(intent);
+        handleSleepTime(intent);
     }
 
     @Override
     protected void onDestroy() {
+        mSleepHandler.removeCallbacks(mFinishSleepRunnable);
+        mSleepHandler.removeCallbacks(mShowSleepRunnable);
+        if (mSleepDialog != null && mSleepDialog.isShowing()) {
+            try {
+                mSleepDialog.dismiss();
+            } catch (Exception ignored) {
+            }
+        }
+        mSleepDialog = null;
         unwatchMiniScreenOn(); // the shared player outlives this Activity
         mNavHandler.removeCallbacks(mNavRebuild);
         mNavHandler.removeCallbacks(mRunwayCheck);

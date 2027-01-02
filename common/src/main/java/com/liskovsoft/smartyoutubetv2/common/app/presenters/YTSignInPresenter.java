@@ -6,7 +6,7 @@ import android.content.Context;
 import com.liskovsoft.mediaserviceinterfaces.ServiceManager;
 import com.liskovsoft.sharedutils.mylogger.Log;
 import com.liskovsoft.sharedutils.rx.RxHelper;
-import com.liskovsoft.sharedutils.helpers.MessageHelpers;
+import com.liskovsoft.smartyoutubetv2.common.utils.AppMessages;
 import com.liskovsoft.smartyoutubetv2.common.R;
 import com.liskovsoft.smartyoutubetv2.common.app.presenters.dialogs.AccountSelectionPresenter;
 import com.liskovsoft.youtubeapi.service.YouTubeServiceManager;
@@ -94,7 +94,7 @@ public class YTSignInPresenter extends SignInPresenter {
                                 // the only feedback visible when approval ended in ANOTHER task
                                 // (YouTube app intercepts the activate link) — keep it even though
                                 // the view also renders a success state.
-                                MessageHelpers.showMessage(getContext(), R.string.signed_in_success);
+                                AppMessages.showMessage(getContext(), R.string.signed_in_success);
                                 if (getView() != null) {
                                     getView().showSuccess();
                                 }

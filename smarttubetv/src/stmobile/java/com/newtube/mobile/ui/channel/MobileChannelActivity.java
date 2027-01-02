@@ -122,7 +122,6 @@ public class MobileChannelActivity extends MobileActivity
     private String mCardAvatarUrl;
     private String mCardSubsText;
     private String mCardBannerUrl;
-    private long mLastUploadMs;
     private String mHeaderInfoChannelId;
     private boolean mHeaderInfoRequested;
     private boolean mHeaderActionsInline;
@@ -187,6 +186,9 @@ public class MobileChannelActivity extends MobileActivity
         if (mHeader != null) {
             mHeader.setVisibility(mHeaderEnabled ? View.VISIBLE : View.GONE);
         }
+        // The enhanced header already carries the channel name; hide the toolbar title so it is
+        // not repeated above the banner (the back arrow stays).
+        mTitleView.setVisibility(mHeaderEnabled ? View.GONE : View.VISIBLE);
         mSubscribeButton.setOnClickListener(v -> onSubscribeClicked());
         mBellButton.setOnClickListener(v -> showNotificationsDialog());
 
@@ -223,18 +225,23 @@ public class MobileChannelActivity extends MobileActivity
         // bgImageUrl is the newest video's thumbnail, not the channel banner. Leave it alone
         // and let ChannelHeaderFetcher load the real banner from the channel page.
         mCardAvatarUrl = channel != null ? channel.getCardImageUrl() : null;
-        mCardSubsText = channel != null
-                ? DisplayText.fixMillions(Helpers.firstNonNull(channel.subscriberCount,
-                        Helpers.toString(channel.getSecondTitle()))) : null;
+        // Only a real subscriber count, never the card's second line (that is video metadata such
+        // as views/age for a video card, or "last upload ..." in older builds).
+        mCardSubsText = channel != null && !TextUtils.isEmpty(channel.subscriberCount)
+                ? DisplayText.fixMillions(channel.subscriberCount) : null;
         applyBanner();
         applyAvatar();
         refreshHeader();
         maybeLoadChannelInfo();
     }
 
-    /** NEWTUBE: name a link-opened channel once its first videos arrive. */
+    /**
+     * NEWTUBE: name a channel once its first videos arrive. The card's title can be a link-opened
+     * placeholder or carry video metadata ("Name 416k 4 days ago"), so the majority uploader name
+     * from the actual videos is always the cleaner source.
+     */
     private void maybeNameFromVideos(@Nullable List<Video> videos) {
-        if (mTitleFromCard || videos == null) {
+        if (videos == null) {
             return;
         }
         List<String> authors = new ArrayList<>();
@@ -244,7 +251,7 @@ public class MobileChannelActivity extends MobileActivity
             }
         }
         String name = ChannelTitle.fromAuthors(authors);
-        if (name != null) {
+        if (name != null && !Helpers.equals(name, mHeaderNameText)) {
             mTitleFromCard = true;
             mTitleView.setText(name);
             mHeaderNameText = name;
@@ -300,7 +307,6 @@ public class MobileChannelActivity extends MobileActivity
         mNotificationStates = null;
         mSelectedNotificationIndex = -1;
         mCardBannerUrl = null;
-        mLastUploadMs = 0;
         mHeaderInfoChannelId = null;
         mHeaderInfoRequested = false;
     }
@@ -340,73 +346,13 @@ public class MobileChannelActivity extends MobileActivity
                         && !Helpers.equals(id, mHeaderInfoChannelId)) {
                     return;
                 }
-                boolean changed = false;
                 if (!TextUtils.isEmpty(info.bannerUrl)
                         && !info.bannerUrl.equals(mCardBannerUrl)) {
                     mCardBannerUrl = info.bannerUrl;
-                    changed = true;
-                }
-                if (info.lastUploadMs > 0 && info.lastUploadMs != mLastUploadMs) {
-                    mLastUploadMs = info.lastUploadMs;
-                    changed = true;
-                }
-                if (changed) {
                     applyBanner();
-                    refreshHeader();
                 }
             });
         });
-    }
-
-    @Nullable
-    private String lastUploadRelative() {
-        if (mLastUploadMs <= 0) {
-            return null;
-        }
-        long delta = Math.max(0, System.currentTimeMillis() - mLastUploadMs);
-        long minutes = delta / 60_000L;
-        if (minutes < 1) {
-            return getString(R.string.mobile_channel_time_just_now);
-        }
-        if (minutes < 60) {
-            int value = (int) minutes;
-            return getResources().getQuantityString(R.plurals.mobile_channel_minutes_ago, value, value);
-        }
-        long hours = minutes / 60;
-        if (hours < 24) {
-            int value = (int) hours;
-            return getResources().getQuantityString(R.plurals.mobile_channel_hours_ago, value, value);
-        }
-        long days = hours / 24;
-        if (days < 7) {
-            int value = (int) days;
-            return getResources().getQuantityString(R.plurals.mobile_channel_days_ago, value, value);
-        }
-        if (days < 30) {
-            int value = (int) (days / 7);
-            return getResources().getQuantityString(R.plurals.mobile_channel_weeks_ago, value, value);
-        }
-        if (days < 365) {
-            int value = (int) (days / 30);
-            return getResources().getQuantityString(R.plurals.mobile_channel_months_ago, value, value);
-        }
-        int years = (int) (days / 365);
-        return getResources().getQuantityString(R.plurals.mobile_channel_years_ago, years, years);
-    }
-
-    private String headerMetaText() {
-        String subs = headerSubsText();
-        String lastUpload = lastUploadRelative();
-        if (!TextUtils.isEmpty(lastUpload)) {
-            lastUpload = getString(R.string.mobile_channel_last_upload, lastUpload);
-        }
-        if (!TextUtils.isEmpty(subs) && !TextUtils.isEmpty(lastUpload)) {
-            return subs + " \u2022 " + lastUpload;
-        }
-        if (!TextUtils.isEmpty(subs)) {
-            return subs;
-        }
-        return lastUpload;
     }
 
     private Video buildHeaderChannel() {
@@ -472,7 +418,7 @@ public class MobileChannelActivity extends MobileActivity
         }
         mHeader.setVisibility(View.VISIBLE);
         mHeaderName.setText(headerName());
-        String subs = headerMetaText();
+        String subs = headerSubsText();
         if (TextUtils.isEmpty(subs)) {
             mHeaderSubs.setVisibility(View.GONE);
         } else {
@@ -622,7 +568,10 @@ public class MobileChannelActivity extends MobileActivity
                         }
                     }
                 }
-                if (!mTitleFromCard && !TextUtils.isEmpty(metadata.getAuthor())) {
+                // The metadata author is the clean channel name (unlike a card title that can
+                // include the latest video's metadata).
+                if (!TextUtils.isEmpty(metadata.getAuthor())
+                        && !Helpers.equals(metadata.getAuthor(), mHeaderNameText)) {
                     mTitleFromCard = true;
                     mHeaderNameText = metadata.getAuthor();
                     mTitleView.setText(mHeaderNameText);

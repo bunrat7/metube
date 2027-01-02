@@ -15,7 +15,6 @@ import com.liskovsoft.mediaserviceinterfaces.data.ItemGroup;
 import com.liskovsoft.mediaserviceinterfaces.data.MediaItem;
 import com.liskovsoft.mediaserviceinterfaces.data.PlaylistInfo;
 import com.liskovsoft.sharedutils.helpers.Helpers;
-import com.liskovsoft.sharedutils.helpers.MessageHelpers;
 import com.liskovsoft.sharedutils.helpers.PermissionHelpers;
 import com.liskovsoft.sharedutils.mylogger.Log;
 import com.liskovsoft.sharedutils.rx.RxHelper;
@@ -767,7 +766,7 @@ public class AppDialogUtil {
                             onClose.run();
                         }
                     } else {
-                        MessageHelpers.showMessage(context, R.string.wait_data_loading);
+                        AppMessages.showMessage(context, R.string.wait_data_loading);
 
                         serviceManager.loadMetadata(
                                 video,
@@ -1019,7 +1018,7 @@ public class AppDialogUtil {
             if (FILE_PICKER_REQUEST_CODE == requestCode && resultCode == Activity.RESULT_OK) {
                 String filePath = data.getStringExtra(FilePickerActivity.RESULT_FILE_PATH);
                 RxHelper.execute(mService.importGroupsObserve(new File(filePath)), result -> pinGroups(context, result),
-                        error -> MessageHelpers.showLongMessage(context, error.getMessage()));
+                        error -> AppMessages.showLongMessage(context, error.getMessage()));
             }
         });
         return activity;
@@ -1028,14 +1027,14 @@ public class AppDialogUtil {
     private static void pinGroups(Context context, @NonNull List<ItemGroup> newGroups) {
         if (newGroups.isEmpty()) {
             // Already added to Subscriptions section
-            MessageHelpers.showMessage(context, context.getString(R.string.msg_done));
+            AppMessages.showMessage(context, context.getString(R.string.msg_done));
             return;
         }
 
         for (ItemGroup group : newGroups) {
             BrowsePresenter.instance(context).pinItem(Video.from(group));
         }
-        MessageHelpers.showMessage(context, context.getString(R.string.pinned_to_sidebar));
+        AppMessages.showMessage(context, context.getString(R.string.pinned_to_sidebar));
     }
 
     public static void showConfirmationDialog(Context context, String title, Runnable onConfirm) {
@@ -1112,7 +1111,7 @@ public class AppDialogUtil {
                         error -> {
                             // Fallback to something on error
                             Log.e(TAG, "Get playlists error: %s", error.getMessage());
-                            MessageHelpers.showMessage(context, R.string.section_is_empty);
+                            AppMessages.showMessage(context, R.string.section_is_empty);
                         }
                 );
     }
@@ -1138,7 +1137,7 @@ public class AppDialogUtil {
             }
         }
         if (visible == null || visible.isEmpty()) {
-            MessageHelpers.showMessage(context, R.string.msg_sign_in_to_save);
+            AppMessages.showMessage(context, R.string.msg_sign_in_to_save);
             return;
         }
 
@@ -1172,14 +1171,14 @@ public class AppDialogUtil {
                                     String id = GuestLibrary.instance().createPlaylist(newValue);
                                     GuestLibrary.instance().addToPlaylist(id, video);
                                     BrowsePresenter.instance(context).onPlaylistEdited();
-                                    MessageHelpers.showMessage(context, R.string.saved_to_playlists);
+                                    AppMessages.showMessage(context, R.string.saved_to_playlists);
                                     return true;
                                 }
                                 MediaItem mediaItem = video.mediaItem != null ? video.mediaItem : SimpleMediaItem.from(video);
                                 RxHelper.execute(
                                         YouTubeMediaItemService.instance().createPlaylistObserve(newValue, mediaItem),
-                                        error -> MessageHelpers.showMessage(context, error.getLocalizedMessage()),
-                                        () -> MessageHelpers.showMessage(context, R.string.saved_to_playlists));
+                                        error -> AppMessages.showMessage(context, error.getLocalizedMessage()),
+                                        () -> AppMessages.showMessage(context, R.string.saved_to_playlists));
                                 return true;
                             });
                 }));
@@ -1245,7 +1244,7 @@ public class AppDialogUtil {
         }
 
         // Handle error: Maximum playlist size exceeded (> 5000 items)
-        RxHelper.execute(editObserve, error -> MessageHelpers.showLongMessage(context, error.getMessage()),
+        RxHelper.execute(editObserve, error -> AppMessages.showLongMessage(context, error.getMessage()),
                 // NEWTUBE(#36): pinned playlists (Watch later on the You tab) refetch on next visit.
                 () -> BrowsePresenter.instance(context).onPlaylistEdited());
     }
@@ -1289,7 +1288,7 @@ public class AppDialogUtil {
                 if (optionItem.isSelected()) {
                     RxHelper.execute(
                             YouTubeMediaItemService.instance().setPlaylistOrderObserve(playlistId, pair[1]),
-                            (error) -> MessageHelpers.showMessage(context, R.string.owned_playlist_warning),
+                            (error) -> AppMessages.showMessage(context, R.string.owned_playlist_warning),
                             () -> {
                                 generalData.setPlaylistOrder(playlistId, pair[1]);
                                 ViewManager.instance(context).refreshCurrentView();
@@ -1297,7 +1296,7 @@ public class AppDialogUtil {
                                     dialogPresenter.closeDialog();
                                     onClose.run();
                                 }
-                                MessageHelpers.showMessage(context, R.string.msg_done);
+                                AppMessages.showMessage(context, R.string.msg_done);
                             }
                     );
                 }

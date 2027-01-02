@@ -173,6 +173,19 @@
             android:screenOrientation="user"
             android:theme="@style/Theme.NewTube.Player" />
 
+        <!-- Optional device admin so the sleep timer can lock the phone when it ends. -->
+        <receiver
+            android:name="com.newtube.mobile.ui.common.SleepDeviceAdminReceiver"
+            android:exported="true"
+            android:permission="android.permission.BIND_DEVICE_ADMIN">
+            <meta-data
+                android:name="android.app.device_admin"
+                android:resource="@xml/sleep_device_admin" />
+            <intent-filter>
+                <action android:name="android.app.action.DEVICE_ADMIN_ENABLED" />
+            </intent-filter>
+        </receiver>
+
         <!--
           Background-playback foreground service (Background Audio + PiP wave). Reuses the single
           ExoPlayer instance owned by MobilePlaybackActivity - it does NOT create a second player.

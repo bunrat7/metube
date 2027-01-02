@@ -31,6 +31,7 @@ import androidx.media3.exoplayer.trackselection.FixedTrackSelection;
 import androidx.media3.exoplayer.upstream.BandwidthMeter;
 
 import org.junit.After;
+import org.junit.Before;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.robolectric.RobolectricTestRunner;
@@ -73,9 +74,16 @@ public class ViewportCappedTrackSelectionTest {
 
     private final VideoViewportCap cap = new VideoViewportCap();
 
+    @Before
+    public void setUp() {
+        // Existing tests assume stock ABR unless a quality-hold test opts in.
+        MeteredNetworkMonitor.setWifiOrEthernetForTest(false);
+    }
+
     @After
     public void tearDown() {
         VideoViewportCap.shared().clear("test");
+        MeteredNetworkMonitor.setWifiOrEthernetForTest(null);
     }
 
     // ---------------------------------------------------------------------------------
@@ -295,6 +303,92 @@ public class ViewportCappedTrackSelectionTest {
         DefaultTrackSelector.Parameters parameters = selector.getParameters();
         assertTrue(parameters.isViewportSizeLimitedByPhysicalDisplaySize);
         assertEquals(Integer.MAX_VALUE, parameters.viewportWidth);
+    }
+
+    // ---- NEWTUBE(quality-hold): Wi-Fi/Ethernet top-rung hold ----
+
+    @Test
+    public void wifiHoldKeepsTopRungWhenEstimateDipsWithHealthyBuffer() {
+        MeteredNetworkMonitor.setWifiOrEthernetForTest(true);
+        MutableMeter meter = new MutableMeter(100_000_000L);
+        ExoTrackSelection selection = adaptive(LADDER, meter);
+        select(selection, 20_000_000L);
+        assertSame(P1080, selection.getSelectedFormat());
+
+        meter.bitrate = 500_000L; // transient dip: stock ABR could only afford 240p
+        select(selection, 20_000_000L);
+        assertSame(P1080, selection.getSelectedFormat());
+    }
+
+    @Test
+    public void wifiHoldReleasesBelowTheLowWaterBuffer() {
+        MeteredNetworkMonitor.setWifiOrEthernetForTest(true);
+        MutableMeter meter = new MutableMeter(100_000_000L);
+        ExoTrackSelection selection = adaptive(LADDER, meter);
+        select(selection, 20_000_000L);
+        assertSame(P1080, selection.getSelectedFormat());
+
+        meter.bitrate = 500_000L;
+        select(selection, ViewportCappedTrackSelection.HOLD_MIN_BUFFER_US - 1);
+        assertSame(P240, selection.getSelectedFormat());
+    }
+
+    @Test
+    public void offWifiStockAbrStillDownSwitchesOnEstimateDip() {
+        MeteredNetworkMonitor.setWifiOrEthernetForTest(false);
+        MutableMeter meter = new MutableMeter(100_000_000L);
+        ExoTrackSelection selection = adaptive(LADDER, meter);
+        select(selection, 20_000_000L);
+        assertSame(P1080, selection.getSelectedFormat());
+
+        meter.bitrate = 500_000L;
+        select(selection, 20_000_000L);
+        assertSame(P240, selection.getSelectedFormat());
+    }
+
+    @Test
+    public void wifiHoldLetsALowerRungClimbBackUpThroughStockAbr() {
+        MeteredNetworkMonitor.setWifiOrEthernetForTest(true);
+        MutableMeter meter = new MutableMeter(500_000L);
+        ExoTrackSelection selection = adaptive(LADDER, meter);
+        select(selection, 20_000_000L);
+        assertSame(P240, selection.getSelectedFormat());
+
+        meter.bitrate = 100_000_000L;
+        select(selection, 4_999_999L); // stock 5 s up-switch guard still applies
+        assertSame(P240, selection.getSelectedFormat());
+        select(selection, 5_000_000L);
+        assertSame(P1080, selection.getSelectedFormat());
+    }
+
+    @Test
+    public void wifiHoldKeepsTheViewportCappedTopRung() {
+        MeteredNetworkMonitor.setWifiOrEthernetForTest(true);
+        cap.set("pip", 604, 340);
+        MutableMeter meter = new MutableMeter(100_000_000L);
+        ExoTrackSelection selection = adaptive(LADDER, meter);
+        select(selection, 20_000_000L);
+        assertSame(P360, selection.getSelectedFormat());
+
+        meter.bitrate = 100_000L; // stock ABR would collapse to the lowest rung
+        select(selection, 20_000_000L);
+        assertSame(P360, selection.getSelectedFormat());
+    }
+
+    @Test
+    public void wifiHoldSkipsAnExcludedTopRungAndHoldsTheNextOne() {
+        MeteredNetworkMonitor.setWifiOrEthernetForTest(true);
+        MutableMeter meter = new MutableMeter(100_000_000L);
+        ExoTrackSelection selection = adaptive(LADDER, meter);
+        select(selection, 20_000_000L);
+        assertSame(P1080, selection.getSelectedFormat());
+
+        selection.excludeTrack(0, 60_000L);
+        select(selection, 20_000_000L);
+        assertSame(P720, selection.getSelectedFormat());
+        meter.bitrate = 500_000L;
+        select(selection, 20_000_000L);
+        assertSame(P720, selection.getSelectedFormat());
     }
 
     // ---- NEWTUBE(quality-start): startup chunks replaced once the quality goes up ----

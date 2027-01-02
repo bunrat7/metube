@@ -93,7 +93,7 @@ public class AutoFrameRateController extends BasePlayerController implements Aut
                 newMode.getPhysicalHeight(),
                 newMode.getRefreshRate());
         Log.d(TAG, message);
-        //MessageHelpers.showLongMessage(getActivity(), message);
+        //AppMessages.showLongMessage(getActivity(), message);
         maybePausePlayback();
         getPlayerData().setAfrSwitchTimeMs(System.currentTimeMillis());
     }

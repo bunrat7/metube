@@ -14,7 +14,7 @@ import com.liskovsoft.mediaserviceinterfaces.data.NotificationState;
 import com.liskovsoft.mediaserviceinterfaces.data.PlaylistInfo;
 import com.liskovsoft.sharedutils.helpers.Helpers;
 import com.liskovsoft.sharedutils.helpers.KeyHelpers;
-import com.liskovsoft.sharedutils.helpers.MessageHelpers;
+import com.liskovsoft.smartyoutubetv2.common.utils.AppMessages;
 import com.liskovsoft.sharedutils.mylogger.Log;
 import com.liskovsoft.sharedutils.rx.RxHelper;
 import com.liskovsoft.smartyoutubetv2.common.R;
@@ -454,13 +454,13 @@ public class PlayerUIController extends BasePlayerController {
                 getPlayer().setButtonState(R.id.action_thumbs_down, buttonState);
                 return;
             }
-            MessageHelpers.showMessage(getContext(), R.string.wait_data_loading);
+            AppMessages.showMessage(getContext(), R.string.wait_data_loading);
             return;
         }
 
         if (!YouTubeSignInService.instance().isSigned()) {
             getPlayer().setButtonState(R.id.action_thumbs_down, PlayerUI.BUTTON_OFF);
-            MessageHelpers.showMessage(getContext(), R.string.msg_signed_users_only);
+            AppMessages.showMessage(getContext(), R.string.msg_signed_users_only);
             return;
         }
 
@@ -497,13 +497,13 @@ public class PlayerUIController extends BasePlayerController {
                 getPlayer().setButtonState(R.id.action_thumbs_up, buttonState);
                 return;
             }
-            MessageHelpers.showMessage(getContext(), R.string.wait_data_loading);
+            AppMessages.showMessage(getContext(), R.string.wait_data_loading);
             return;
         }
 
         if (!YouTubeSignInService.instance().isSigned()) {
             getPlayer().setButtonState(R.id.action_thumbs_up, PlayerUI.BUTTON_OFF);
-            MessageHelpers.showMessage(getContext(), R.string.msg_signed_users_only);
+            AppMessages.showMessage(getContext(), R.string.msg_signed_users_only);
             return;
         }
 
@@ -532,7 +532,7 @@ public class PlayerUIController extends BasePlayerController {
         fitVideoIntoDialog();
 
         if (!mIsMetadataLoaded) {
-            MessageHelpers.showMessage(getContext(), R.string.wait_data_loading);
+            AppMessages.showMessage(getContext(), R.string.wait_data_loading);
             return;
         }
 
@@ -545,7 +545,7 @@ public class PlayerUIController extends BasePlayerController {
         String description = video.description;
 
         if (description == null || description.isEmpty()) {
-            MessageHelpers.showMessage(getContext(), R.string.description_not_found);
+            AppMessages.showMessage(getContext(), R.string.description_not_found);
             return;
         }
 
@@ -816,7 +816,7 @@ public class PlayerUIController extends BasePlayerController {
                 case PlayerData.OK_TOGGLE_SPEED:
                     getMainController().onButtonClicked(R.id.action_video_speed, getPlayer().getButtonState(R.id.action_video_speed));
                     float speed = getPlayerData().getSpeed();
-                    MessageHelpers.showMessage(getContext(), String.format("%sx", speed));
+                    AppMessages.showMessage(getContext(), String.format("%sx", speed));
                     return true;
             }
         }
@@ -841,7 +841,7 @@ public class PlayerUIController extends BasePlayerController {
                 float seekPercent = (keyCode - KeyEvent.KEYCODE_0) / 10f;
                 long positionMs = (long) (getPlayer().getDurationMs() * seekPercent);
                 getPlayer().setPositionMs(positionMs);
-                MessageHelpers.showMessage(getContext(), ServiceHelper.millisToTimeText(positionMs));
+                AppMessages.showMessage(getContext(), ServiceHelper.millisToTimeText(positionMs));
             }
         }
 
@@ -1091,7 +1091,7 @@ public class PlayerUIController extends BasePlayerController {
         }
 
         if (!mIsMetadataLoaded) {
-            MessageHelpers.showMessage(getContext(), R.string.wait_data_loading);
+            AppMessages.showMessage(getContext(), R.string.wait_data_loading);
             return;
         }
 
@@ -1207,7 +1207,7 @@ public class PlayerUIController extends BasePlayerController {
         for (NotificationState item : getVideo().notificationStates) {
             items.add(UiOptionItem.from(item.getTitle(), optionItem -> {
                 if (optionItem.isSelected()) {
-                    MediaServiceManager.instance().setNotificationState(item, error -> MessageHelpers.showMessage(getContext(), error.getLocalizedMessage()));
+                    MediaServiceManager.instance().setNotificationState(item, error -> AppMessages.showMessage(getContext(), error.getLocalizedMessage()));
                     getVideo().isSubscribed = true;
                     getPlayer().setButtonState(R.id.action_subscribe, PlayerUI.BUTTON_ON);
                 }

@@ -434,34 +434,28 @@
     <string name="mobile_about_share">Compartir MeTube</string>
     <string name="mobile_about_share_desc">Envía el enlace a quien le pueda gustar</string>
     <string name="mobile_about_share_text">MeTube, un cliente de YouTube para móviles basado en SmartTube: %1$s</string>
+    <!-- Temporizador de sueño -->
+    <string name="mobile_sleep_title">Temporizador de sueño</string>
+    <string name="mobile_sleep_summary_active">Se pausa a las %1$s</string>
+    <string name="mobile_sleep_summary_end_of_video">Se pausa al terminar este vídeo</string>
+    <string name="mobile_sleep_summary_off">Desactivado</string>
+    <string name="mobile_sleep_minutes">%1$d minutos</string>
+    <string name="mobile_sleep_five_min">5 min</string>
+    <string name="mobile_sleep_two_hours">2 horas</string>
+    <string name="mobile_sleep_start">Iniciar</string>
+    <string name="mobile_sleep_end_of_video">Fin del vídeo</string>
+    <string name="mobile_sleep_turn_off">Desactivar</string>
+    <string name="mobile_sleep_status">Pausar la reproducción después de %1$d minutos</string>
+    <string name="mobile_sleep_started">Temporizador: %1$d minutos</string>
+    <string name="mobile_sleep_started_end_of_video">Temporizador: solo este vídeo</string>
+    <string name="mobile_sleep_canceled">Temporizador desactivado</string>
+    <string name="mobile_sleep_button">Temporizador de sueño</string>
+    <string name="mobile_sleep_status_end_of_video">Se detiene al terminar este vídeo</string>
+    <string name="mobile_sleep_popup_title">Hora de dormir</string>
+    <string name="mobile_sleep_popup_message">El temporizador de sueño ha terminado. ¡Dulces sueños! La app se cerrará en un momento.</string>
     <string name="sabr_vod_option">Preferir SABR aunque haya enlaces (experimental; próximo vídeo)</string>
     <string name="sabr_vod_stopped">Se ha detenido la reproducción SABR experimental. Pulsa reproducir para reintentar o desactiva SABR en Ajustes.</string>
-
-    <!-- Cabecera del canal: suscriptores y última subida, separados por un punto. -->
-    <string name="mobile_channel_last_upload">última subida %1$s</string>
-    <string name="mobile_channel_time_just_now">ahora mismo</string>
-    <plurals name="mobile_channel_minutes_ago">
-        <item quantity="one">hace %1$d minuto</item>
-        <item quantity="other">hace %1$d minutos</item>
-    </plurals>
-    <plurals name="mobile_channel_hours_ago">
-        <item quantity="one">hace %1$d hora</item>
-        <item quantity="other">hace %1$d horas</item>
-    </plurals>
-    <plurals name="mobile_channel_days_ago">
-        <item quantity="one">hace %1$d día</item>
-        <item quantity="other">hace %1$d días</item>
-    </plurals>
-    <plurals name="mobile_channel_weeks_ago">
-        <item quantity="one">hace %1$d semana</item>
-        <item quantity="other">hace %1$d semanas</item>
-    </plurals>
-    <plurals name="mobile_channel_months_ago">
-        <item quantity="one">hace %1$d mes</item>
-        <item quantity="other">hace %1$d meses</item>
-    </plurals>
-    <plurals name="mobile_channel_years_ago">
-        <item quantity="one">hace %1$d año</item>
-        <item quantity="other">hace %1$d años</item>
-    </plurals>
+    <string name="mobile_download_subtitles_title">Elige el idioma de los subtítulos</string>
+    <string name="mobile_download_audio_language_title">Elige el idioma del audio</string>
+    <string name="mobile_download_no_subtitles">Sin subtítulos</string>
 </resources>

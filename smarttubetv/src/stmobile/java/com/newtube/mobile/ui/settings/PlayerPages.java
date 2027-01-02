@@ -1,5 +1,7 @@
 package com.newtube.mobile.ui.settings;
 
+import android.app.admin.DevicePolicyManager;
+import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
 import android.provider.Settings;
@@ -33,6 +35,7 @@ import com.liskovsoft.youtubeapi.service.internal.MediaServiceData;
 import com.newtube.mobile.player.SabrSourcePreference;
 import com.newtube.mobile.ui.playback.PlayerGesturePrefs;
 import com.newtube.mobile.ui.common.MobileSnackbar;
+import com.newtube.mobile.ui.common.SleepDeviceAdminReceiver;
 import com.newtube.mobile.ui.common.SubtitlePriority;
 
 import java.util.ArrayList;
@@ -62,20 +65,9 @@ final class PlayerPages {
         PlayerData playerData = PlayerData.instance(context);
         PlayerTweaksData tweaks = PlayerTweaksData.instance(context);
         GeneralData generalData = GeneralData.instance(context);
+        MeTubePrefs meTubePrefs = MeTubePrefs.instance(context);
 
-        // NEWTUBE(settings): quality, captions and the two enhancement providers live under
-        // Playback instead of crowding the top level; every option stays reachable here and in
-        // Settings search.
-        rows.add(SettingsRow.page(context.getString(R.string.mobile_settings_quality),
-                () -> qualitySummary(context), SettingsPages.QUALITY));
-        rows.add(SettingsRow.page(context.getString(R.string.mobile_settings_captions),
-                () -> context.getString(R.string.mobile_settings_captions_summary), SettingsPages.CAPTIONS));
-        rows.add(SettingsRow.page(context.getString(R.string.content_block_provider),
-                () -> sponsorBlockSummary(context), SettingsPages.SPONSORBLOCK));
-        rows.add(SettingsRow.page(context.getString(R.string.dearrow_provider),
-                () -> deArrowSummary(context), SettingsPages.DEARROW));
-        rows.add(SettingsRow.divider());
-
+        rows.add(SettingsRow.header(context.getString(R.string.mobile_settings_group_playback)));
         rows.add(SettingsRow.<Integer>choice(context.getString(R.string.mobile_settings_video_ends))
                 .option(context.getString(R.string.mobile_settings_video_ends_next), PlayerConstants.PLAYBACK_MODE_ALL)
                 .option(context.getString(R.string.mobile_settings_video_ends_repeat), PlayerConstants.PLAYBACK_MODE_ONE)
@@ -102,6 +94,18 @@ final class PlayerPages {
                     generalData.setBackgroundPlaybackShortcut(GeneralData.BACKGROUND_PLAYBACK_SHORTCUT_HOME);
                 }));
 
+        rows.add(SettingsRow.toggle(context.getString(R.string.mobile_settings_audio_focus),
+                context.getString(R.string.mobile_settings_audio_focus_summary),
+                tweaks::isAudioFocusEnabled, tweaks::setAudioFocusEnabled));
+
+        // NEWTUBE(privacy): the cast ("screenshare") button is hidden by default; Settings can
+        // bring it back. It only ever appears when this is off.
+        rows.add(SettingsRow.toggle(context.getString(R.string.mobile_settings_cast_button),
+                context.getString(R.string.mobile_settings_cast_button_summary),
+                () -> !meTubePrefs.isCastButtonHidden(),
+                shown -> meTubePrefs.setCastButtonHidden(!shown)));
+
+        rows.add(SettingsRow.header(context.getString(R.string.mobile_settings_group_speed)));
         rows.add(SettingsRow.<Integer>choice(context.getString(R.string.mobile_settings_remember_speed))
                 .option(context.getString(R.string.mobile_settings_remember_speed_channel), SPEED_PER_CHANNEL)
                 .option(context.getString(R.string.mobile_settings_remember_speed_video), SPEED_PER_VIDEO)
@@ -148,19 +152,10 @@ final class PlayerPages {
                 context.getString(R.string.mobile_settings_natural_voice_summary),
                 tweaks::isAudioTimeStretchingEnabled, tweaks::setAudioTimeStretchingEnabled));
 
+        rows.add(SettingsRow.header(context.getString(R.string.mobile_settings_group_sleep)));
         rows.add(sleepTimer(context, playerData));
-
-        // NEWTUBE(privacy): the cast ("screenshare") button is hidden by default; Settings can
-        // bring it back. It only ever appears when this is off.
-        MeTubePrefs meTubePrefs = MeTubePrefs.instance(context);
-        rows.add(SettingsRow.toggle(context.getString(R.string.mobile_settings_cast_button),
-                context.getString(R.string.mobile_settings_cast_button_summary),
-                () -> !meTubePrefs.isCastButtonHidden(),
-                shown -> meTubePrefs.setCastButtonHidden(!shown)));
-
-        rows.add(SettingsRow.toggle(context.getString(R.string.mobile_settings_audio_focus),
-                context.getString(R.string.mobile_settings_audio_focus_summary),
-                tweaks::isAudioFocusEnabled, tweaks::setAudioFocusEnabled));
+        rows.add(SettingsRow.note(context.getString(R.string.mobile_settings_sleep_auto_pause_note)));
+        rows.add(lockPhoneOnSleepRow(context));
 
         rows.add(SettingsRow.header(context.getString(R.string.mobile_settings_resume)));
         rows.add(SettingsRow.toggle(context.getString(R.string.mobile_settings_resume_short),
@@ -217,7 +212,7 @@ final class PlayerPages {
             hours.add(stored);
             Collections.sort(hours);
         }
-        SettingsRow.Choice<Float> choice = SettingsRow.choice(context.getString(R.string.mobile_settings_sleep_timer));
+        SettingsRow.Choice<Float> choice = SettingsRow.choice(context.getString(R.string.mobile_settings_sleep_auto_pause));
         for (float value : hours) {
             choice.option(sleepLabel(context, value), value);
         }
@@ -225,7 +220,44 @@ final class PlayerPages {
                 .summary(() -> {
                     float value = playerData.getSleepTimerHours();
                     return value <= 0 ? context.getString(R.string.mobile_settings_off)
-                            : context.getString(R.string.mobile_settings_sleep_timer_summary, sleepLabel(context, value));
+                            : context.getString(R.string.mobile_settings_sleep_auto_pause_summary, sleepLabel(context, value));
+                });
+    }
+
+    private static boolean isSleepAdminActive(Context context) {
+        DevicePolicyManager dpm = (DevicePolicyManager) context.getSystemService(Context.DEVICE_POLICY_SERVICE);
+        return dpm != null && dpm.isAdminActive(new ComponentName(context, SleepDeviceAdminReceiver.class));
+    }
+
+    /** Device-admin toggle for locking the phone after the sleep popup (best effort). */
+    private static SettingsRow lockPhoneOnSleepRow(Context context) {
+        return SettingsRow.action(0,
+                context.getString(R.string.mobile_settings_sleep_lock_phone),
+                () -> context.getString(isSleepAdminActive(context)
+                        ? R.string.mobile_settings_sleep_lock_phone_on
+                        : R.string.mobile_settings_sleep_lock_phone_off),
+                page -> {
+                    Context ctx = page.requireContext();
+                    DevicePolicyManager dpm = (DevicePolicyManager) ctx.getSystemService(Context.DEVICE_POLICY_SERVICE);
+                    ComponentName admin = new ComponentName(ctx, SleepDeviceAdminReceiver.class);
+                    if (dpm == null) {
+                        MobileSnackbar.show(ctx, R.string.mobile_settings_unavailable);
+                        return;
+                    }
+                    if (dpm.isAdminActive(admin)) {
+                        dpm.removeActiveAdmin(admin);
+                        page.rebuild();
+                    } else {
+                        try {
+                            Intent intent = new Intent(DevicePolicyManager.ACTION_ADD_DEVICE_ADMIN);
+                            intent.putExtra(DevicePolicyManager.EXTRA_DEVICE_ADMIN, admin);
+                            intent.putExtra(DevicePolicyManager.EXTRA_ADD_EXPLANATION,
+                                    context.getString(R.string.mobile_settings_sleep_lock_phone_explain));
+                            page.startActivity(intent);
+                        } catch (RuntimeException e) {
+                            MobileSnackbar.show(ctx, R.string.mobile_settings_unavailable);
+                        }
+                    }
                 });
     }
 
@@ -446,6 +478,7 @@ final class PlayerPages {
         List<SettingsRow> rows = new ArrayList<>();
         PlayerData playerData = PlayerData.instance(context);
 
+        rows.add(SettingsRow.header(context.getString(R.string.mobile_settings_group_appearance)));
         rows.add(SettingsRow.fromRadio(AppDialogUtil.createSubtitleStylesCategory(context),
                 context.getString(R.string.mobile_settings_caption_style)));
         rows.add(SettingsRow.fromRadio(AppDialogUtil.createSubtitleSizeCategory(context),
@@ -453,19 +486,20 @@ final class PlayerPages {
         rows.add(SettingsRow.fromRadio(AppDialogUtil.createSubtitlePositionCategory(context),
                 context.getString(R.string.mobile_settings_caption_position)));
 
+        // MeTube(v2.1): real subtitles sort first regardless of language; the app language comes
+        // first within a group, then these optional additional languages.
+        final MeTubePrefs captionPrefs = MeTubePrefs.instance(context);
+        rows.add(SettingsRow.header(context.getString(R.string.mobile_settings_group_behavior)));
         rows.add(SettingsRow.toggle(context.getString(R.string.mobile_settings_caption_per_channel),
                 context.getString(R.string.mobile_settings_caption_per_channel_summary),
                 playerData::isSubtitlesPerChannelEnabled, playerData::setSubtitlesPerChannelEnabled));
 
         // MeTube(fork, issue #188): optional reorganized CC sheet (languages first, automatic
         // and translated tracks grouped separately). Off preserves the existing layout.
-        final MeTubePrefs captionPrefs = MeTubePrefs.instance(context);
         rows.add(SettingsRow.toggle(context.getString(R.string.mobile_settings_captions_reorg),
                 context.getString(R.string.mobile_settings_captions_reorg_summary),
                 captionPrefs::isCaptionsMenuReorganized, captionPrefs::setCaptionsMenuReorganized));
 
-        // MeTube(v2.1): real subtitles sort first regardless of language; the app language comes
-        // first within a group, then these optional additional languages.
         rows.add(SettingsRow.toggle(context.getString(R.string.mobile_settings_caption_prefer_other),
                 context.getString(R.string.mobile_settings_caption_prefer_other_summary),
                 captionPrefs::isSubtitlePrioritizeOtherLanguagesEnabled,
@@ -476,6 +510,7 @@ final class PlayerPages {
                 .enabledWhen(captionPrefs::isSubtitlePrioritizeOtherLanguagesEnabled));
         rows.add(SettingsRow.note(context.getString(R.string.mobile_settings_caption_order_note)));
 
+        rows.add(SettingsRow.header(context.getString(R.string.mobile_settings_group_system)));
         rows.add(SettingsRow.action(context.getString(R.string.mobile_settings_caption_system),
                 context.getString(R.string.mobile_settings_caption_system_summary),
                 page -> {

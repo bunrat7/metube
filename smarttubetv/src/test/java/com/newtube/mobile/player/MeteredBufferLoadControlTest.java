@@ -98,6 +98,29 @@ public class MeteredBufferLoadControlTest {
     }
 
     @Test
+    public void wifiOrEthernetTransportIsRecognizedIndependentlyOfMetering() {
+        assertFalse(MeteredNetworkMonitor.isWifiOrEthernet(null));
+
+        NetworkCapabilities wifi = ShadowNetworkCapabilities.newInstance();
+        shadowOf(wifi).addTransportType(NetworkCapabilities.TRANSPORT_WIFI);
+        shadowOf(wifi).addCapability(NetworkCapabilities.NET_CAPABILITY_NOT_METERED);
+        assertTrue(MeteredNetworkMonitor.isWifiOrEthernet(wifi));
+
+        NetworkCapabilities ethernet = ShadowNetworkCapabilities.newInstance();
+        shadowOf(ethernet).addTransportType(NetworkCapabilities.TRANSPORT_ETHERNET);
+        assertTrue(MeteredNetworkMonitor.isWifiOrEthernet(ethernet));
+
+        NetworkCapabilities cellular = ShadowNetworkCapabilities.newInstance();
+        shadowOf(cellular).addTransportType(NetworkCapabilities.TRANSPORT_CELLULAR);
+        assertFalse(MeteredNetworkMonitor.isWifiOrEthernet(cellular));
+
+        // A metered Wi-Fi hotspot is still Wi-Fi: the hold policy is about link type, not billing.
+        NetworkCapabilities meteredWifi = ShadowNetworkCapabilities.newInstance();
+        shadowOf(meteredWifi).addTransportType(NetworkCapabilities.TRANSPORT_WIFI);
+        assertTrue(MeteredNetworkMonitor.isWifiOrEthernet(meteredWifi));
+    }
+
+    @Test
     public void meteredPlayingStartsAtThirtySecondsAndGrowsWithPlayedTimeUpToThePreset() {
         assertEquals(30 * S, target(true, false, 0, 1f, HIGH_MAX_US));
         assertEquals(40 * S, target(true, false, 10 * S, 1f, HIGH_MAX_US));

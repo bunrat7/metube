@@ -38,6 +38,7 @@ public final class MeTubePrefs {
     private static final String KEY_TOP_ICON_MORE_HIDDEN = "player_top_icon_more_hidden";
     private static final String KEY_SUBTITLE_PRIORITIZE_OTHER = "subtitle_prioritize_other_languages";
     private static final String KEY_SUBTITLE_OTHER_LANGUAGES = "subtitle_other_languages";
+    private static final String KEY_DOWNLOAD_SUBTITLE_LANGUAGES = "download_subtitle_languages";
     private static final String KEY_PRIVACY_PROXY = "privacy_proxy_enabled";
     private static final String KEY_PRIVACY_PROXY_URL = "privacy_proxy_url";
 
@@ -250,6 +251,53 @@ public final class MeTubePrefs {
         }
         mPrefs.edit().putString(KEY_SUBTITLE_OTHER_LANGUAGES,
                 android.text.TextUtils.join(",", clean)).apply();
+    }
+
+    // ---------------------------------------------------------------------------------------------
+    // Download subtitle languages
+    // ---------------------------------------------------------------------------------------------
+
+    /**
+     * Subtitle languages offered by the download picker. Unset means the app language only;
+     * an explicitly empty list means downloads get no subtitles.
+     */
+    public boolean hasExplicitDownloadSubtitleLanguages() {
+        return mPrefs.contains(KEY_DOWNLOAD_SUBTITLE_LANGUAGES);
+    }
+
+    /** Stored language codes (empty when the user chose none). Check the explicit flag first. */
+    public List<String> getDownloadSubtitleLanguages() {
+        String raw = mPrefs.getString(KEY_DOWNLOAD_SUBTITLE_LANGUAGES, "");
+        List<String> result = new ArrayList<>();
+        if (raw == null) {
+            return result;
+        }
+        for (String token : raw.split(",")) {
+            String value = token.trim();
+            if (!value.isEmpty() && !result.contains(value)) {
+                result.add(value);
+            }
+        }
+        return result;
+    }
+
+    public void setDownloadSubtitleLanguages(List<String> languages) {
+        List<String> clean = new ArrayList<>();
+        if (languages != null) {
+            for (String language : languages) {
+                String value = language != null ? language.trim() : "";
+                if (!value.isEmpty() && !clean.contains(value)) {
+                    clean.add(value);
+                }
+            }
+        }
+        mPrefs.edit().putString(KEY_DOWNLOAD_SUBTITLE_LANGUAGES,
+                android.text.TextUtils.join(",", clean)).apply();
+    }
+
+    /** Back to the default: only the app language can be downloaded. */
+    public void resetDownloadSubtitleLanguages() {
+        mPrefs.edit().remove(KEY_DOWNLOAD_SUBTITLE_LANGUAGES).apply();
     }
 
     // ---------------------------------------------------------------------------------------------

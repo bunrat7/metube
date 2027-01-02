@@ -10,7 +10,7 @@ import com.liskovsoft.mediaserviceinterfaces.data.MediaItem;
 import com.liskovsoft.mediaserviceinterfaces.data.MediaGroup;
 import com.liskovsoft.mediaserviceinterfaces.data.PlaylistInfo;
 import com.liskovsoft.sharedutils.helpers.Helpers;
-import com.liskovsoft.sharedutils.helpers.MessageHelpers;
+import com.liskovsoft.smartyoutubetv2.common.utils.AppMessages;
 import com.liskovsoft.sharedutils.mylogger.Log;
 import com.liskovsoft.sharedutils.rx.RxHelper;
 import com.liskovsoft.smartyoutubetv2.common.R;
@@ -606,7 +606,7 @@ public class VideoMenuPresenter extends BaseMenuPresenter {
         if (mCallback != null) {
             mCallback.onItemAction(mVideo, VideoMenuCallback.ACTION_REMOVE);
         } else {
-            MessageHelpers.showMessage(getContext(), R.string.you_wont_see_this_video);
+            AppMessages.showMessage(getContext(), R.string.you_wont_see_this_video);
         }
         mDialogPresenter.closeDialog();
     }
@@ -712,10 +712,10 @@ public class VideoMenuPresenter extends BaseMenuPresenter {
                 UiOptionItem.from(buttonText, optionItem -> {
                     if (isBlocked) {
                         blockedChannelData.removeChannel(channelId, channelName);
-                        MessageHelpers.showMessage(getContext(), R.string.channel_unblocked);
+                        AppMessages.showMessage(getContext(), R.string.channel_unblocked);
                     } else {
                         blockedChannelData.addChannel(channelId, channelName);
-                        MessageHelpers.showMessage(getContext(), R.string.channel_blocked);
+                        AppMessages.showMessage(getContext(), R.string.channel_blocked);
                     }
 
                     if (mCallback != null) {
@@ -761,7 +761,7 @@ public class VideoMenuPresenter extends BaseMenuPresenter {
         if (mCallback != null) {
             mCallback.onItemAction(mVideo, VideoMenuCallback.ACTION_REMOVE);
         } else {
-            MessageHelpers.showMessage(getContext(), R.string.removed_from_history);
+            AppMessages.showMessage(getContext(), R.string.removed_from_history);
         }
         if (MediaServiceManager.instance().isGuestMode()) {
             GuestLibrary.instance().removeHistory(mVideo.videoId);
@@ -868,7 +868,7 @@ public class VideoMenuPresenter extends BaseMenuPresenter {
         mDialogPresenter.appendSingleButton(
                 UiOptionItem.from(getContext().getString(R.string.action_video_info),
                         optionItem -> {
-                            MessageHelpers.showMessage(getContext(), R.string.wait_data_loading);
+                            AppMessages.showMessage(getContext(), R.string.wait_data_loading);
                             mServiceManager.loadMetadata(mVideo, metadata -> {
                                 String description = metadata.getDescription();
                                 if (description != null) {
@@ -879,7 +879,7 @@ public class VideoMenuPresenter extends BaseMenuPresenter {
                                         if (newDescription != null) {
                                             showLongTextDialog(newDescription);
                                         } else {
-                                            MessageHelpers.showMessage(getContext(), R.string.description_not_found);
+                                            AppMessages.showMessage(getContext(), R.string.description_not_found);
                                         }
                                     });
                                 }
@@ -900,7 +900,7 @@ public class VideoMenuPresenter extends BaseMenuPresenter {
         mDialogPresenter.appendSingleButton(
                 UiOptionItem.from(getContext().getString(R.string.open_comments),
                         optionItem -> {
-                            MessageHelpers.showMessage(getContext(), R.string.wait_data_loading);
+                            AppMessages.showMessage(getContext(), R.string.wait_data_loading);
                             mServiceManager.loadMetadata(mVideo, metadata -> {
                                 CommentsController controller = new CommentsController(getContext(), metadata);
                                 controller.onButtonClicked(R.id.action_chat, PlayerUI.BUTTON_ON);
@@ -1026,7 +1026,7 @@ public class VideoMenuPresenter extends BaseMenuPresenter {
                             }
 
                             closeDialog();
-                            MessageHelpers.showMessage(getContext(), String.format("%s: %s",
+                            AppMessages.showMessage(getContext(), String.format("%s: %s",
                                     mVideo.getAuthor(),
                                     getContext().getString(R.string.added_to_playback_queue))
                             );
@@ -1059,7 +1059,7 @@ public class VideoMenuPresenter extends BaseMenuPresenter {
                             }
 
                             closeDialog();
-                            MessageHelpers.showMessage(getContext(), String.format("%s: %s",
+                            AppMessages.showMessage(getContext(), String.format("%s: %s",
                                     mVideo.getAuthor(),
                                     getContext().getString(R.string.removed_from_playback_queue))
                             );
@@ -1092,7 +1092,7 @@ public class VideoMenuPresenter extends BaseMenuPresenter {
                             }
 
                             closeDialog();
-                            MessageHelpers.showMessage(getContext(), String.format("%s: %s",
+                            AppMessages.showMessage(getContext(), String.format("%s: %s",
                                     mVideo.getAuthor(),
                                     getContext().getString(R.string.play_next))
                             );
@@ -1151,7 +1151,7 @@ public class VideoMenuPresenter extends BaseMenuPresenter {
                         optionItem -> {
                             reminderService.toggleReminder(mVideo);
                             closeDialog();
-                            MessageHelpers.showMessage(getContext(), reminderSet ? R.string.msg_done : R.string.playback_starts_shortly);
+                            AppMessages.showMessage(getContext(), reminderSet ? R.string.msg_done : R.string.playback_starts_shortly);
                         }
                 ));
     }
@@ -1174,7 +1174,7 @@ public class VideoMenuPresenter extends BaseMenuPresenter {
             }
             BrowsePresenter.instance(getContext()).onPlaylistEdited();
             mDialogPresenter.closeDialog();
-            MessageHelpers.showMessage(getContext(), getContext().getString(add ? R.string.added_to : R.string.removed_from, playlistTitle));
+            AppMessages.showMessage(getContext(), getContext().getString(add ? R.string.added_to : R.string.removed_from, playlistTitle));
             return;
         }
 
@@ -1183,9 +1183,9 @@ public class VideoMenuPresenter extends BaseMenuPresenter {
             Observable<Void> editObserve = mVideo.mediaItem != null ?
                     mMediaItemService.addToPlaylistObserve(playlistId, mVideo.mediaItem) : mMediaItemService.addToPlaylistObserve(playlistId, mVideo.videoId);
             // Handle error: Maximum playlist size exceeded (> 5000 items)
-            mAddToPlaylistAction = RxHelper.execute(editObserve, error -> MessageHelpers.showLongMessage(getContext(), error.getMessage()));
+            mAddToPlaylistAction = RxHelper.execute(editObserve, error -> AppMessages.showLongMessage(getContext(), error.getMessage()));
             mDialogPresenter.closeDialog();
-            MessageHelpers.showMessage(getContext(),
+            AppMessages.showMessage(getContext(),
                     getContext().getString(R.string.added_to, playlistTitle));
         } else {
             // Check that the current video belongs to the right section
@@ -1195,7 +1195,7 @@ public class VideoMenuPresenter extends BaseMenuPresenter {
             Observable<Void> editObserve = mMediaItemService.removeFromPlaylistObserve(playlistId, mVideo.videoId);
             mAddToPlaylistAction = RxHelper.execute(editObserve);
             mDialogPresenter.closeDialog();
-            MessageHelpers.showMessage(getContext(),
+            AppMessages.showMessage(getContext(),
                     getContext().getString(R.string.removed_from, playlistTitle));
         }
     }
@@ -1205,7 +1205,7 @@ public class VideoMenuPresenter extends BaseMenuPresenter {
     //        Observable<Void> editObserve = mItemManager.addToPlaylistObserve(playlistId, mVideo.videoId);
     //        mAddToPlaylistAction = RxUtils.execute(editObserve);
     //        mDialogPresenter.closeDialog();
-    //        MessageHelpers.showMessage(getContext(),
+    //        AppMessages.showMessage(getContext(),
     //                getContext().getString(R.string.added_to, playlistTitle));
     //    } else {
     //        AppDialogUtil.showConfirmationDialog(getContext(), () -> {
@@ -1216,7 +1216,7 @@ public class VideoMenuPresenter extends BaseMenuPresenter {
     //            Observable<Void> editObserve = mItemManager.removeFromPlaylistObserve(playlistId, mVideo.videoId);
     //            mAddToPlaylistAction = RxUtils.execute(editObserve);
     //            mDialogPresenter.closeDialog();
-    //            MessageHelpers.showMessage(getContext(),
+    //            AppMessages.showMessage(getContext(),
     //                    getContext().getString(R.string.removed_from, playlistTitle));
     //        }, getContext().getString(R.string.dialog_remove_from, playlistTitle));
     //    }
@@ -1240,7 +1240,7 @@ public class VideoMenuPresenter extends BaseMenuPresenter {
         if (mVideo.isSynced || mVideo.isSubscribed || mVideo.isChannel() || (!getSignInService().isSigned() && mVideo.channelId != null)) {
             toggleSubscribe(mVideo);
         } else {
-            MessageHelpers.showMessage(getContext(), R.string.wait_data_loading);
+            AppMessages.showMessage(getContext(), R.string.wait_data_loading);
 
             mServiceManager.loadMetadata(mVideo, metadata -> {
                 mVideo.sync(metadata);
@@ -1361,7 +1361,7 @@ public class VideoMenuPresenter extends BaseMenuPresenter {
             mCallback.onItemAction(video, VideoMenuCallback.ACTION_UNSUBSCRIBE);
         }
 
-        MessageHelpers.showMessage(getContext(), getContext().getString(!video.isSubscribed ? R.string.unsubscribed_from_channel : R.string.subscribed_to_channel));
+        AppMessages.showMessage(getContext(), getContext().getString(!video.isSubscribed ? R.string.unsubscribed_from_channel : R.string.subscribed_to_channel));
     }
 
     @Override

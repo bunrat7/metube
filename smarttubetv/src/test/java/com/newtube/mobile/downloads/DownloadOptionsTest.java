@@ -146,6 +146,57 @@ public class DownloadOptionsTest {
         assertTrue(DownloadOptions.mustRestartAudioPart("en (original)|en.4", "en (original)|en.9", 3_000_000, 5_000_000));
     }
 
+    @Test
+    public void downloadableAudioTracksListsOneBestAacTrackPerLanguageVariant() {
+        FakeMediaFormat originalLow = FakeMediaFormat.audio("139", 48_000, 5_000_000).track("en.4").lang("en (original)");
+        FakeMediaFormat originalHigh = FakeMediaFormat.audio("140", 129_000, 5_000_000).track("en.4").lang("en (original)");
+        FakeMediaFormat originalDrc = FakeMediaFormat.audio("140", 200_000, 5_000_000).track("en.4").lang("en (original)").drc();
+        FakeMediaFormat spanish = FakeMediaFormat.audio("140", 128_000, 5_000_000).track("es-US.3").lang("es-US (dubbed)");
+        FakeMediaFormat spanishDrc = FakeMediaFormat.audio("140", 199_000, 5_000_000).track("es-US.3").lang("es-US (dubbed)").drc();
+        FakeMediaFormat opusOriginal = FakeMediaFormat.opus("251", 160_000, 5_000_000).track("en.4").lang("en (original)");
+        List<MediaFormat> tracks = DownloadOptions.downloadableAudioTracks(Arrays.asList(
+                originalLow, originalDrc, spanishDrc, opusOriginal, spanish, originalHigh));
+
+        assertEquals(2, tracks.size());
+        assertSame(originalHigh, tracks.get(0));
+        assertSame(spanish, tracks.get(1));
+    }
+
+    @Test
+    public void buildWithChosenAudioPairsItWithEveryVideoRungAndTheAudioRow() {
+        FakeMediaFormat original = FakeMediaFormat.audio("140", 129_000, 5_000_000).track("en.4").lang("en (original)");
+        FakeMediaFormat spanish = FakeMediaFormat.audio("140", 128_000, 7_000_000).track("es-US.3").lang("es-US (dubbed)");
+        List<MediaFormat> adaptive = Arrays.asList(
+                FakeMediaFormat.video("137", 1080, 2_500_000, 120_000_000),
+                FakeMediaFormat.video("136", 720, 1_200_000, 60_000_000),
+                original, spanish);
+
+        List<DownloadOption> options = DownloadOptions.build(adaptive, null, spanish);
+
+        assertEquals(3, options.size());
+        assertSame(spanish, options.get(0).audio);
+        assertSame(spanish, options.get(1).audio);
+        assertSame(spanish, options.get(2).audio);
+        assertEquals(127_000_000L, options.get(0).totalBytes);
+        assertEquals(7_000_000L, options.get(2).totalBytes);
+        // Without an explicit pick the original/default track is still chosen.
+        assertSame(original, DownloadOptions.build(adaptive, null).get(0).audio);
+    }
+
+    @Test
+    public void sameAudioTrackKeyMatchesLanguageVariantsAndLegacyDefault() {
+        assertTrue(DownloadOptions.sameAudioTrackKey(null, null));
+        assertTrue(DownloadOptions.sameAudioTrackKey(null, "en (original)|en.4"));
+        assertTrue(DownloadOptions.sameAudioTrackKey(null, DownloadOptions.UNTAGGED_TRACK));
+        assertFalse(DownloadOptions.sameAudioTrackKey(null, "es (dubbed)|es.3"));
+        assertTrue(DownloadOptions.sameAudioTrackKey("en (original)|en.4", "en (original)|en.9"));
+        assertFalse(DownloadOptions.sameAudioTrackKey("en (original)|en.4", "es (dubbed)|es.3"));
+        assertTrue(DownloadOptions.sameAudioTrackKey(DownloadOptions.UNTAGGED_TRACK,
+                DownloadOptions.UNTAGGED_TRACK));
+        assertFalse(DownloadOptions.sameAudioTrackKey(DownloadOptions.UNTAGGED_TRACK,
+                "en (original)|en.4"));
+    }
+
     @Rule
     public TemporaryFolder mTmp = new TemporaryFolder();
 

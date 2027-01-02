@@ -8,7 +8,7 @@ import com.liskovsoft.mediaserviceinterfaces.data.MediaGroup;
 import com.liskovsoft.mediaserviceinterfaces.data.MediaItem;
 import com.liskovsoft.mediaserviceinterfaces.data.MediaItemMetadata;
 import com.liskovsoft.sharedutils.helpers.Helpers;
-import com.liskovsoft.sharedutils.helpers.MessageHelpers;
+import com.liskovsoft.smartyoutubetv2.common.utils.AppMessages;
 import com.liskovsoft.sharedutils.mylogger.Log;
 import com.liskovsoft.sharedutils.rx.RxHelper;
 import com.liskovsoft.smartyoutubetv2.common.R;
@@ -105,7 +105,7 @@ public class ChannelUploadsPresenter extends BasePresenter<ChannelUploadsView> i
             if (action == VideoMenuCallback.ACTION_REMOVE_FROM_PLAYLIST) {
                 removeItem(videoItem);
             } else if (action == VideoMenuCallback.ACTION_UNSUBSCRIBE) {
-                MessageHelpers.showMessage(getContext(), R.string.unsubscribed_from_channel);
+                AppMessages.showMessage(getContext(), R.string.unsubscribed_from_channel);
             }
         });
     }

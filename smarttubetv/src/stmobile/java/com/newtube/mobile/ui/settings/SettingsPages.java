@@ -29,9 +29,11 @@ import java.util.List;
  * Settings
  *   [ Search settings ]          (SettingsSearchFragment: every row of every page)
  *   Account                      (the accounts sheet)
- *   App:    General · Tabs and feeds · History and privacy
- *   Video:  Playback · Video quality · Captions · SponsorBlock · DeArrow
- *   Other:  Backup and restore · Advanced · About
+ *   Watch:  Playback · Quality and audio · Captions and subtitles ·
+ *           SponsorBlock · DeArrow
+ *   App:    Appearance and language · Feeds and video lists ·
+ *           Downloads and subtitles · History and privacy
+ *   System: Backup and restore · Advanced · About
  * </pre>
  */
 public final class SettingsPages {
@@ -122,6 +124,21 @@ public final class SettingsPages {
                         : context.getString(R.string.mobile_settings_account_signed_out),
                 page -> AccountsSheet.show(page.requireActivity(), page::rebuild)));
 
+        rows.add(SettingsRow.header(context.getString(R.string.mobile_settings_group_watch)));
+        rows.add(SettingsRow.page(R.drawable.ic_settings_playback, context.getString(R.string.mobile_settings_playback),
+                context.getString(R.string.mobile_settings_playback_summary), PLAYBACK));
+        rows.add(SettingsRow.page(R.drawable.ic_settings_quality, context.getString(R.string.mobile_settings_quality),
+                context.getString(R.string.mobile_settings_quality_summary), QUALITY)
+                .summary(() -> PlayerPages.qualitySummary(context)));
+        rows.add(SettingsRow.page(R.drawable.ic_settings_captions, context.getString(R.string.mobile_settings_captions),
+                context.getString(R.string.mobile_settings_captions_summary), CAPTIONS));
+        rows.add(SettingsRow.page(R.drawable.ic_settings_sponsorblock, context.getString(R.string.content_block_provider),
+                context.getString(R.string.mobile_settings_sponsorblock_summary), SPONSORBLOCK)
+                .summary(() -> PlayerPages.sponsorBlockSummary(context)));
+        rows.add(SettingsRow.page(R.drawable.ic_settings_dearrow, context.getString(R.string.dearrow_provider),
+                context.getString(R.string.mobile_settings_dearrow_summary), DEARROW)
+                .summary(() -> PlayerPages.deArrowSummary(context)));
+
         rows.add(SettingsRow.header(context.getString(R.string.mobile_settings_group_app)));
         rows.add(SettingsRow.page(R.drawable.ic_settings_general, context.getString(R.string.mobile_settings_general),
                 context.getString(R.string.mobile_settings_general_summary), GENERAL)
@@ -129,15 +146,12 @@ public final class SettingsPages {
         rows.add(SettingsRow.page(R.drawable.ic_settings_feeds, context.getString(R.string.mobile_settings_feeds),
                 context.getString(R.string.mobile_settings_feeds_summary), FEEDS));
         rows.add(SettingsRow.page(R.drawable.ic_watch_download, context.getString(R.string.mobile_settings_downloads),
-                context.getString(R.string.mobile_settings_downloads_summary), DOWNLOADS));
+                context.getString(R.string.mobile_settings_downloads_summary), DOWNLOADS)
+                .summary(() -> AppPages.downloadsSummary(context)));
         rows.add(SettingsRow.page(R.drawable.ic_settings_privacy, context.getString(R.string.mobile_settings_privacy),
                 context.getString(R.string.mobile_settings_privacy_summary), PRIVACY));
 
-        rows.add(SettingsRow.header(context.getString(R.string.mobile_settings_group_video)));
-        rows.add(SettingsRow.page(R.drawable.ic_settings_playback, context.getString(R.string.mobile_settings_playback),
-                context.getString(R.string.mobile_settings_playback_summary), PLAYBACK));
-
-        rows.add(SettingsRow.header(context.getString(R.string.mobile_settings_group_other)));
+        rows.add(SettingsRow.header(context.getString(R.string.mobile_settings_group_system)));
         rows.add(SettingsRow.page(R.drawable.ic_settings_backup, context.getString(R.string.mobile_settings_backup),
                 context.getString(R.string.mobile_settings_backup_summary), BACKUP));
         rows.add(SettingsRow.page(R.drawable.ic_settings_advanced, context.getString(R.string.mobile_settings_advanced),
@@ -153,7 +167,9 @@ public final class SettingsPages {
         int theme = ThemeMode.get();
         String themeLabel = context.getString(theme == ThemeMode.LIGHT ? R.string.mobile_settings_theme_light_short
                 : theme == ThemeMode.DARK ? R.string.mobile_settings_theme_dark_short : R.string.mobile_settings_theme_system_short);
-        return context.getString(R.string.mobile_settings_general_summary_value, themeLabel);
+        String language = context.getResources().getConfiguration().getLocales().get(0)
+                .getDisplayLanguage(context.getResources().getConfiguration().getLocales().get(0));
+        return context.getString(R.string.mobile_settings_general_summary_value, themeLabel, language);
     }
 
     private static String versionLine(Context context) {

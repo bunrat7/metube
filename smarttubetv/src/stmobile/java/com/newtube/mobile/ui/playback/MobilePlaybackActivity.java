@@ -23,7 +23,9 @@ import android.graphics.drawable.Drawable;
 import android.graphics.drawable.Icon;
 import android.os.Build;
 import android.os.Bundle;
+import android.os.Handler;
 import android.os.IBinder;
+import android.os.Looper;
 import android.text.TextUtils;
 import android.util.Rational;
 import android.util.SparseIntArray;
@@ -117,7 +119,6 @@ import com.newtube.mobile.player.Media3PlayerController;
 import com.newtube.mobile.player.Media3PlayerInitializer;
 import com.newtube.mobile.player.Media3SubtitleManager;
 import com.newtube.mobile.prefs.MeTubePrefs;
-import com.liskovsoft.sharedutils.helpers.MessageHelpers;
 import com.liskovsoft.smartyoutubetv2.common.prefs.GeneralData;
 import com.liskovsoft.smartyoutubetv2.common.prefs.MainUIData;
 import com.liskovsoft.smartyoutubetv2.common.prefs.PlayerData;
@@ -140,6 +141,7 @@ import com.newtube.mobile.ui.common.Haptics;
 import com.newtube.mobile.ui.common.MagneticDrag;
 import com.newtube.mobile.ui.common.MobileActivity;
 import com.newtube.mobile.ui.common.MobileSheets;
+import com.newtube.mobile.ui.common.MobileSnackbar;
 import com.newtube.mobile.ui.common.Motion;
 import com.newtube.mobile.ui.common.SubtitlePriority;
 import com.newtube.mobile.ui.common.ThemeMode;
@@ -455,6 +457,13 @@ public class MobilePlaybackActivity extends MobileActivity
     private final Runnable mProgressUpdateRunnable = this::onProgressTick;
     private final Runnable mLineUpdateRunnable = this::onLineTick;
 
+    // NEWTUBE(sleep-timer): exact wake-up for a running timed sleep timer (TickleManager only
+    // fires once a minute) and the hook VideoLoaderController calls for both timer kinds.
+    private final Handler mSleepHandler = new Handler(Looper.getMainLooper());
+    private final Runnable mSleepDeadlineRunnable = this::onSleepTimerDeadline;
+    private final PlayerData.SleepTimerListener mSleepTimerListener = this::onSleepTimerTriggered;
+    private boolean mSleepTriggered;
+
     // ---------------------------------------------------------------------------------
     // Lifecycle
     // ---------------------------------------------------------------------------------
@@ -523,7 +532,10 @@ public class MobilePlaybackActivity extends MobileActivity
         mExoPlayerController = new Media3PlayerController(this, mPresenter);
 
         mPresenter.setView(this);
+        // Register the hook before the controllers start so an already-due timer is never missed.
+        PlayerData.instance(this).setSleepTimerListener(mSleepTimerListener);
         mPresenter.onViewInitialized();
+        scheduleSleepDeadline();
 
         createPlayerObjects();
 
@@ -1525,6 +1537,7 @@ public class MobilePlaybackActivity extends MobileActivity
     @Override
     protected void onResume() {
         super.onResume();
+        scheduleSleepDeadline();
 
         PlayerTransitionBridge.LaunchSnapshot launch = PlayerTransitionBridge.take();
 
@@ -1538,7 +1551,6 @@ public class MobilePlaybackActivity extends MobileActivity
         // In the foreground again: auto-PiP behaves normally from here on.
         mSuppressAutoPip = false;
         mDismissDragActive = false;
-        boolean pipEntryAborted = mPipEnterPending;
         if (mPipEnterPending) {
             // NEWTUBE(menu-pip): resumed while a PiP entry is still pending (accepted, no mode
             // callback yet), so the entry was undone - an activity in PiP is paused, not resumed.
@@ -1556,11 +1568,6 @@ public class MobilePlaybackActivity extends MobileActivity
             SystemPipBridge.onPipEnded();
         }
         mPipEnterPending = false;
-        if (pipEntryAborted && mOpenSettingsAfterPipEnter) {
-            // PiP was refused or undone: still open Settings, just over the full player.
-            mOpenSettingsAfterPipEnter = false;
-            startActivity(com.newtube.mobile.ui.settings.MobileSettingsActivity.intent(this, null));
-        }
         updateSwipeBrightness(); // NEWTUBE(gestures): after an undone PiP entry is cleared above
         if (!mIsInPip && mTimeBar != null && mTimeBar.getVisibility() != View.VISIBLE) {
             // NEWTUBE(seek bar): PiP hid the bar (applyPipVideoOnlyLayout); an entry undone before
@@ -1774,6 +1781,11 @@ public class MobilePlaybackActivity extends MobileActivity
 
     @Override
     protected void onDestroy() {
+        mSleepHandler.removeCallbacks(mSleepDeadlineRunnable);
+        PlayerData sleepData = PlayerData.instance(this);
+        if (sleepData.getSleepTimerListener() == mSleepTimerListener) {
+            sleepData.setSleepTimerListener(null);
+        }
         DownloadRegistry.instance(this).removeListener(mDownloadsListener);
         MobileSheets.setPlayerShown(false, false);
         cancelAutoHide();
@@ -1862,13 +1874,6 @@ public class MobilePlaybackActivity extends MobileActivity
      * while pinned - font size, locale - gets no callback either, yet must still be restored.)
      */
     private boolean mPipStateStale;
-
-    /**
-     * NEWTUBE(pip-settings): the gear menu asked for Settings while the video keeps playing.
-     * The activity is opened only once PiP mode is actually in (onPictureInPictureModeChanged), in
-     * its own task, so the pinned window stays on screen above Settings.
-     */
-    private boolean mOpenSettingsAfterPipEnter;
 
     @Override
     protected void onUserLeaveHint() {
@@ -2613,40 +2618,6 @@ public class MobilePlaybackActivity extends MobileActivity
         }
     }
 
-    /**
-     * NEWTUBE(pip-settings): open Settings without stopping playback. The player shrinks into PiP
-     * first, then Settings starts in its own task; the pinned video stays visible and playing over
-     * Settings (and over system Settings, which is an ordinary other task). If PiP is unavailable
-     * or refused, Settings simply opens over the full player.
-     */
-    private void openSettingsWithPip() {
-        if (mIsInPip || mPipEnterPending) {
-            launchSettingsInOwnTask();
-            return;
-        }
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O
-                || !Helpers.isPictureInPictureSupported(this)) {
-            startActivity(com.newtube.mobile.ui.settings.MobileSettingsActivity.intent(this, null));
-            return;
-        }
-        boolean screenUnderPlayer = !isTaskRoot();
-        mOpenSettingsAfterPipEnter = true;
-        enterPipMode();
-        if (mPipEnterPending) {
-            SystemPipBridge.onMenuPipEntered(screenUnderPlayer);
-        } else {
-            // Refused before the request was accepted: clear and show Settings normally.
-            mOpenSettingsAfterPipEnter = false;
-            startActivity(com.newtube.mobile.ui.settings.MobileSettingsActivity.intent(this, null));
-        }
-    }
-
-    private void launchSettingsInOwnTask() {
-        Intent intent = com.newtube.mobile.ui.settings.MobileSettingsActivity.intent(this, null);
-        intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_MULTIPLE_TASK);
-        startActivity(intent);
-    }
-
     /** Enter PiP: shrink the video into a floating window that keeps playing, with a play/pause action. */
     private void enterPipMode() {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O
@@ -2959,12 +2930,7 @@ public class MobilePlaybackActivity extends MobileActivity
                 stopLiveChatStream();
             }
             updatePipActions();
-            if (mOpenSettingsAfterPipEnter) {
-                mOpenSettingsAfterPipEnter = false;
-                launchSettingsInOwnTask();
-            }
         } else {
-            mOpenSettingsAfterPipEnter = false;
             SystemPipBridge.onPipEnded();
             if (mExoPlayerController != null) {
                 mExoPlayerController.clearSmallWindowViewport("pip-exit");
@@ -4190,9 +4156,6 @@ public class MobilePlaybackActivity extends MobileActivity
             addMenuRow(content, sheet, R.drawable.ic_player_pip, R.string.mobile_player_pip,
                     null, false, this::enterPipFromMenu);
         }
-        // Settings while the video keeps playing in Picture-in-picture, floating above Settings.
-        addMenuRow(content, sheet, R.drawable.ic_mobile_settings, R.string.mobile_player_settings,
-                null, true, this::openSettingsWithPip);
         addMenuRow(content, sheet, R.drawable.ic_mobile_settings, R.string.mobile_menu_more,
                 null, true, this::openPlayerMoreMenu);
 
@@ -4224,10 +4187,13 @@ public class MobilePlaybackActivity extends MobileActivity
     }
 
     /**
-     * NEWTUBE(issue #178): the sleep-timer sheet. Before a timer is set, a light/white duration
-     * slider with a floating value popup, then Start / End of video. Once a timed timer is
-     * running, the setup controls become a centered live countdown above a horizontal draining
-     * bar, with End of video and Turn off below. The slider remembers its last value.
+     * NEWTUBE(issue #178): the sleep-timer sheet.
+     *
+     * <p>Off: duration slider with a floating value popup, Start, and End of video. A timed
+     * timer running: a centered live countdown above the draining bar, with only Turn off
+     * below (End of video is not selectable while a timed timer is active). End of video
+     * running: no slider and no countdown - just a status line and Turn off; it simply fires
+     * when the video reaches its end. The slider remembers its last value.</p>
      */
     private void showSleepTimerSheet() {
         PlayerData playerData = PlayerData.instance(this);
@@ -4258,12 +4224,16 @@ public class MobilePlaybackActivity extends MobileActivity
         });
 
         final long durationMs = playerData.getSleepTimerDurationMs();
-        final long initialRemainingMs = playerData.getSleepTimerRemainingMs();
-        final boolean timedActive = !playerData.isSleepTimerAtVideoEnd()
-                && durationMs > 0 && initialRemainingMs > 0;
+        final boolean endActive = playerData.isSleepTimerAtVideoEnd();
+        // A timed timer that has just reached zero is still active until the deadline handler
+        // fires, so keep it in the active state (no slider, no "End of video" selectable).
+        final boolean timedActive = !endActive && durationMs > 0;
         if (timedActive) {
             setup.setVisibility(View.GONE);
             active.setVisibility(View.VISIBLE);
+            if (drain != null) {
+                drain.setVisibility(View.VISIBLE);
+            }
             final boolean[] alive = {true};
             final Runnable[] tick = new Runnable[1];
             tick[0] = () -> {
@@ -4288,6 +4258,13 @@ public class MobilePlaybackActivity extends MobileActivity
                     content.removeCallbacks(tick[0]);
                 }
             });
+        } else if (endActive) {
+            setup.setVisibility(View.GONE);
+            active.setVisibility(View.VISIBLE);
+            if (drain != null) {
+                drain.setVisibility(View.GONE);
+            }
+            activeText.setText(R.string.mobile_sleep_status_end_of_video);
         } else {
             setup.setVisibility(View.VISIBLE);
             active.setVisibility(View.GONE);
@@ -4295,27 +4272,115 @@ public class MobilePlaybackActivity extends MobileActivity
                 int minutes = (int) slider.getValue();
                 prefs.setSleepTimerLastMinutes(minutes);
                 playerData.startSleepTimer(minutes);
-                MessageHelpers.showMessage(this,
-                        getString(R.string.mobile_sleep_started, minutes));
+                scheduleSleepDeadline();
+                showShortSnackbar(getString(R.string.mobile_sleep_started, minutes));
                 dialog.dismiss();
             });
+            addQualityRow(list, getString(R.string.mobile_sleep_end_of_video),
+                    playerData.isSleepTimerAtVideoEnd(), () -> {
+                        playerData.setSleepTimerAtVideoEnd(true);
+                        cancelSleepDeadline();
+                        showShortSnackbar(getString(R.string.mobile_sleep_started_end_of_video));
+                        dialog.dismiss();
+                    });
         }
-
-        addQualityRow(list, getString(R.string.mobile_sleep_end_of_video),
-                playerData.isSleepTimerAtVideoEnd(), () -> {
-                    playerData.setSleepTimerAtVideoEnd(true);
-                    MessageHelpers.showMessage(this, R.string.mobile_sleep_started_end_of_video);
-                    dialog.dismiss();
-                });
         if (playerData.isSleepTimerActive()) {
             addQualityRow(list, getString(R.string.mobile_sleep_turn_off), false, () -> {
                 playerData.cancelSleepTimer();
-                MessageHelpers.showMessage(this, R.string.mobile_sleep_canceled);
+                cancelSleepDeadline();
+                showShortSnackbar(getString(R.string.mobile_sleep_canceled));
                 dialog.dismiss();
             });
         }
 
         showPlayerSheet(dialog);
+    }
+
+    // ---------------------------------------------------------------------------------------------
+    // NEWTUBE(sleep-timer): deadline handler and sleep-time shutdown flow.
+    // ---------------------------------------------------------------------------------------------
+
+    private void scheduleSleepDeadline() {
+        if (mSleepHandler == null) {
+            return;
+        }
+        mSleepHandler.removeCallbacks(mSleepDeadlineRunnable);
+        if (mSleepTriggered) {
+            return;
+        }
+        PlayerData playerData = PlayerData.instance(this);
+        if (!playerData.isSleepTimerActive() || playerData.isSleepTimerAtVideoEnd()) {
+            return;
+        }
+        long remainingMs = playerData.getSleepTimerRemainingMs();
+        if (remainingMs <= 0) {
+            mSleepHandler.post(mSleepDeadlineRunnable);
+        } else {
+            mSleepHandler.postDelayed(mSleepDeadlineRunnable, remainingMs);
+        }
+    }
+
+    private void cancelSleepDeadline() {
+        mSleepHandler.removeCallbacks(mSleepDeadlineRunnable);
+    }
+
+    private void onSleepTimerDeadline() {
+        if (mSleepTriggered) {
+            return;
+        }
+        PlayerData playerData = PlayerData.instance(this);
+        if (!playerData.isSleepTimerActive() || playerData.isSleepTimerAtVideoEnd()) {
+            return;
+        }
+        if (!playerData.isSleepTimerDue()) {
+            scheduleSleepDeadline();
+            return;
+        }
+        playerData.cancelSleepTimer();
+        cancelSleepDeadline();
+        if (triggerSleepTime()) {
+            return;
+        }
+        // Activity already gone: keep the old pause behavior as a last resort.
+        if (mPlayer != null) {
+            mPlayer.setPlayWhenReady(false);
+        }
+        showShortSnackbar(getString(R.string.player_sleep_timer));
+    }
+
+    private boolean onSleepTimerTriggered(boolean atVideoEnd) {
+        if (mSleepTriggered || isFinishing() || isDestroyed()) {
+            return false;
+        }
+        return triggerSleepTime();
+    }
+
+    /**
+     * Sleep timer fired (timed deadline or end of video): close the player, go Home, where a
+     * sleep popup shows for 10 seconds before the app closes (and the phone locks if possible).
+     */
+    private boolean triggerSleepTime() {
+        if (mSleepTriggered) {
+            return true;
+        }
+        mSleepTriggered = true;
+        cancelSleepDeadline();
+        dismissPlayerSheets();
+        if (mPlayer != null) {
+            mPlayer.setPlayWhenReady(false);
+        }
+        if (mPresenter != null) {
+            mPresenter.onFinish();
+        }
+        Intent intent = new Intent(this,
+                com.newtube.mobile.ui.browse.MobileBrowseActivity.class);
+        intent.setAction(com.newtube.mobile.ui.browse.MobileBrowseActivity.ACTION_SLEEP_TIME);
+        intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK
+                | Intent.FLAG_ACTIVITY_SINGLE_TOP
+                | Intent.FLAG_ACTIVITY_REORDER_TO_FRONT);
+        startActivity(intent);
+        finishReally();
+        return true;
     }
 
     private void updateSleepStatus(TextView status, int minutes) {
@@ -4324,14 +4389,9 @@ public class MobilePlaybackActivity extends MobileActivity
         }
     }
 
-    /** Short player confirmations (~1.3s) instead of Material's 4s LENGTH_SHORT. */
+    /** Short player confirmations (~1.3s): capped and swipe-dismissible like every app message. */
     private void showShortSnackbar(CharSequence message) {
-        com.google.android.material.snackbar.Snackbar snackbar =
-                com.google.android.material.snackbar.Snackbar.make(
-                        findViewById(android.R.id.content), message,
-                        com.google.android.material.snackbar.Snackbar.LENGTH_SHORT);
-        snackbar.setDuration(1300);
-        snackbar.show();
+        MobileSnackbar.show(this, message, null, null, 1300);
     }
 
     /** Live timer text: "M:SS" below an hour, "H:MM:SS" from an hour up. */

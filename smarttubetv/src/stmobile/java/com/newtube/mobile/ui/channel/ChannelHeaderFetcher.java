@@ -18,10 +18,6 @@ import java.io.InputStreamReader;
 import java.net.HttpURLConnection;
 import java.net.URL;
 import java.nio.charset.StandardCharsets;
-import java.text.SimpleDateFormat;
-import java.util.Date;
-import java.util.Locale;
-import java.util.TimeZone;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -29,19 +25,19 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
- * Fetches the real channel banner and latest upload date from YouTube's public channel page and
- * RSS feed. The video list only carries a video thumbnail in bgImageUrl, which is not a banner.
+ * Fetches the real channel banner from YouTube's public channel page. The video list only
+ * carries a video thumbnail in bgImageUrl, which is not a banner.
  */
 final class ChannelHeaderFetcher {
-    private static final String PREF = "metube_channel_header_cache";
+    // v2: the first version could cache an avatar or a video thumbnail as the banner. A new
+    // preference file invalidates those cached values on upgrade.
+    private static final String PREF = "metube_channel_header_cache_v2";
     private static final long CACHE_TTL_MS = 6L * 60 * 60 * 1000;
     private static final String UA =
             "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
                     + "(KHTML, like Gecko) Chrome/129.0.0.0 Safari/537.36";
     private static final Pattern URL_FIELD =
             Pattern.compile("\"url\"\\s*:\\s*\"([^\"]+)\"");
-    private static final Pattern PUBLISHED =
-            Pattern.compile("<published>([^<]+)</published>");
 
     private static final ExecutorService EXECUTOR = Executors.newFixedThreadPool(2, r -> {
         Thread thread = new Thread(r, "metube-channel-header");
@@ -52,10 +48,9 @@ final class ChannelHeaderFetcher {
 
     static final class Info {
         @Nullable String bannerUrl;
-        long lastUploadMs;
 
         boolean isEmpty() {
-            return TextUtils.isEmpty(bannerUrl) && lastUploadMs <= 0;
+            return TextUtils.isEmpty(bannerUrl);
         }
     }
 
@@ -94,7 +89,6 @@ final class ChannelHeaderFetcher {
             Info fresh = fetchBlocking(app, id);
             Info merged = new Info();
             merged.bannerUrl = !TextUtils.isEmpty(fresh.bannerUrl) ? fresh.bannerUrl : seed.bannerUrl;
-            merged.lastUploadMs = fresh.lastUploadMs > 0 ? fresh.lastUploadMs : seed.lastUploadMs;
             if (!merged.isEmpty()) {
                 MEMORY.put(id, merged);
                 writeDisk(app, id, merged);
@@ -107,14 +101,12 @@ final class ChannelHeaderFetcher {
     private static Info copy(Info source) {
         Info out = new Info();
         out.bannerUrl = source.bannerUrl;
-        out.lastUploadMs = source.lastUploadMs;
         return out;
     }
 
     private static Info fetchBlocking(Context context, String channelId) {
         Info info = new Info();
         info.bannerUrl = fetchBanner(context, channelId);
-        info.lastUploadMs = fetchLastUpload(context, channelId);
         return info;
     }
 
@@ -124,61 +116,141 @@ final class ChannelHeaderFetcher {
         if (html == null) {
             return null;
         }
-        int marker = html.indexOf("imageBannerViewModel");
-        if (marker < 0) {
-            marker = html.indexOf("pageHeaderViewModel");
-        }
-        if (marker < 0) {
-            return null;
-        }
-        int end = Math.min(html.length(), marker + 16000);
-        Matcher matcher = URL_FIELD.matcher(html);
-        matcher.region(marker, end);
-        while (matcher.find()) {
-            String url = unescape(matcher.group(1));
-            if (url.startsWith("https://") && (url.contains("googleusercontent.com")
-                    || url.contains("ggpht.com") || url.contains("ytimg.com"))) {
+        return extractBanner(html);
+    }
+
+    /**
+     * Pull the banner source out of ytInitialData. Only URLs inside the banner object(s) are
+     * considered, and video thumbnails (i.ytimg.com) and avatars (square crop ending in -no-rj)
+     * are rejected, so a missing banner becomes the placeholder instead of a wrong image.
+     */
+    @Nullable
+    private static String extractBanner(String html) {
+        int marker = html.indexOf("\"imageBannerViewModel\"");
+        if (marker >= 0) {
+            String block = extractObject(html, marker);
+            String url = pickBannerUrl(block);
+            if (url != null) {
                 return url;
+            }
+        }
+        // Older/newer layouts nest the banner inside pageHeaderViewModel.banner. Scan only that
+        // object's banner field so the avatar and metadata thumbnails are never candidates.
+        marker = html.indexOf("\"pageHeaderViewModel\"");
+        if (marker >= 0) {
+            String header = extractObject(html, marker);
+            if (header != null) {
+                int bannerKey = header.indexOf("\"banner\"");
+                while (bannerKey >= 0) {
+                    String banner = extractObject(header, bannerKey + 8);
+                    String url = pickBannerUrl(banner);
+                    if (url != null) {
+                        return url;
+                    }
+                    bannerKey = header.indexOf("\"banner\"", bannerKey + 8);
+                }
             }
         }
         return null;
     }
 
-    private static long fetchLastUpload(Context context, String channelId) {
-        String rss = fetchText(context,
-                "https://www.youtube.com/feeds/videos.xml?channel_id=" + channelId);
-        if (rss == null) {
-            return 0;
+    /** Returns the balanced {...} block starting at the first '{' at or after {@code from}. */
+    @Nullable
+    private static String extractObject(String source, int from) {
+        int start = source.indexOf('{', from);
+        if (start < 0) {
+            return null;
         }
-        int entry = rss.indexOf("<entry>");
-        if (entry < 0) {
-            entry = 0;
-        }
-        Matcher matcher = PUBLISHED.matcher(rss);
-        matcher.region(entry, rss.length());
-        if (!matcher.find()) {
-            return 0;
-        }
-        return parseIsoTime(matcher.group(1));
-    }
-
-    private static long parseIsoTime(String value) {
-        if (value == null) {
-            return 0;
-        }
-        String[] formats = {"yyyy-MM-dd'T'HH:mm:ss'Z'", "yyyy-MM-dd'T'HH:mm:ssXXX"};
-        for (String format : formats) {
-            try {
-                SimpleDateFormat parser = new SimpleDateFormat(format, Locale.US);
-                parser.setTimeZone(TimeZone.getTimeZone("UTC"));
-                Date date = parser.parse(value.trim());
-                if (date != null) {
-                    return date.getTime();
+        int depth = 0;
+        boolean inString = false;
+        boolean escaped = false;
+        int limit = Math.min(source.length(), start + 200_000);
+        for (int i = start; i < limit; i++) {
+            char c = source.charAt(i);
+            if (inString) {
+                if (escaped) {
+                    escaped = false;
+                } else if (c == '\\') {
+                    escaped = true;
+                } else if (c == '"') {
+                    inString = false;
                 }
-            } catch (Exception ignored) {
+                continue;
+            }
+            if (c == '"') {
+                inString = true;
+            } else if (c == '{') {
+                depth++;
+            } else if (c == '}') {
+                depth--;
+                if (depth == 0) {
+                    return source.substring(start, i + 1);
+                }
             }
         }
-        return 0;
+        return null;
+    }
+
+    @Nullable
+    private static String pickBannerUrl(@Nullable String block) {
+        if (block == null) {
+            return null;
+        }
+        Matcher matcher = URL_FIELD.matcher(block);
+        String best = null;
+        int bestScore = Integer.MIN_VALUE;
+        while (matcher.find()) {
+            String url = unescape(matcher.group(1));
+            if (!isBannerCandidate(url)) {
+                continue;
+            }
+            int score = bannerScore(url);
+            if (score > bestScore) {
+                bestScore = score;
+                best = url;
+            }
+        }
+        return best;
+    }
+
+    private static boolean isBannerCandidate(String url) {
+        if (!url.startsWith("https://")) {
+            return false;
+        }
+        // i.ytimg.com/vi/... are video thumbnails, not banners.
+        if (url.contains("ytimg.com")) {
+            return false;
+        }
+        if (!url.contains("googleusercontent.com") && !url.contains("ggpht.com")) {
+            return false;
+        }
+        // Avatars/thumbnails are square crops ending in -no-rj; banners carry an fcrop.
+        if (url.contains("-no-rj") && !url.contains("fcrop")) {
+            return false;
+        }
+        return true;
+    }
+
+    private static int bannerScore(String url) {
+        int score = 0;
+        if (url.contains("fcrop")) {
+            score += 100;
+        }
+        if (url.contains("/banner")) {
+            score += 50;
+        }
+        if (url.contains("=w")) {
+            score += 10;
+        }
+        // Prefer a larger rendition when several widths are offered.
+        Matcher width = Pattern.compile("=w(\\d+)").matcher(url);
+        if (width.find()) {
+            try {
+                score += Math.min(40, Integer.parseInt(width.group(1)) / 100);
+            } catch (NumberFormatException ignored) {
+            }
+        }
+        return score;
     }
 
     @Nullable
@@ -237,7 +309,6 @@ final class ChannelHeaderFetcher {
             JSONObject json = new JSONObject(raw);
             Info info = new Info();
             info.bannerUrl = json.isNull("banner") ? null : json.optString("banner", null);
-            info.lastUploadMs = json.optLong("lastUpload", 0);
             return info;
         } catch (Exception e) {
             return null;
@@ -252,7 +323,6 @@ final class ChannelHeaderFetcher {
         try {
             JSONObject json = new JSONObject();
             json.putOpt("banner", info.bannerUrl);
-            json.put("lastUpload", info.lastUploadMs);
             prefs(context).edit()
                     .putString("info_" + channelId, json.toString())
                     .putLong("fetched_" + channelId, System.currentTimeMillis())

@@ -171,10 +171,12 @@ public class Media3PlayerInitializer {
         //   LOW 20/30s -> 25s (= media3's default), MEDIUM 50/50s -> 50s, HIGH 50/75s -> 62.5s,
         //   HIGHEST 50/120s -> 85s.
         BufferPreset preset = resolveBufferPreset();
+        // Seed the Wi-Fi/Ethernet flag early for the quality-hold policy (idempotent).
+        MeteredNetworkMonitor.start(mContext);
 
         // NEWTUBE(viewport): same stock AdaptiveTrackSelection knobs; the subclass adds the
         // PiP/mini-card rung cap (VideoViewportCap, process-wide so it survives this engine
-        // restart's fresh selector) and the startup-chunk replacement.
+        // restart's fresh selector), the startup-chunk replacement, and the Wi-Fi top-rung hold.
         DefaultTrackSelector trackSelector = new DefaultTrackSelector(
                 mContext,
                 new ViewportCappedTrackSelection.Factory(

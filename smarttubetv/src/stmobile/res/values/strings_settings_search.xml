@@ -28,6 +28,10 @@
     <string name="mobile_settings_search_kw_loudness">volume normalization auto volume quiet loud</string>
     <string name="mobile_settings_search_kw_player_volume">quiet loud sound</string>
     <string name="mobile_settings_search_kw_captions">subtitles cc closed captions</string>
+    <string name="mobile_settings_search_kw_downloads">offline subtitles captions saved files storage</string>
+    <string name="mobile_settings_search_kw_download_subtitles">captions subs subtitles offline auto-generated manual download</string>
+    <string name="mobile_settings_search_kw_sleep">sleep timer pause inactivity minutes</string>
+    <string name="mobile_settings_search_kw_sleep_lock">sleep timer device admin screen lock power password</string>
     <string name="mobile_settings_search_kw_sponsorblock">skip sponsors ads segments intros</string>
     <string name="mobile_settings_search_kw_dearrow">clickbait titles thumbnails</string>
     <string name="mobile_settings_search_kw_backup">export import save settings</string>

@@ -9,7 +9,7 @@ import com.liskovsoft.mediaserviceinterfaces.data.MediaFormat;
 import com.liskovsoft.mediaserviceinterfaces.data.MediaItemFormatInfo;
 import com.liskovsoft.mediaserviceinterfaces.data.MediaItemMetadata;
 import com.liskovsoft.sharedutils.helpers.Helpers;
-import com.liskovsoft.sharedutils.helpers.MessageHelpers;
+import com.liskovsoft.smartyoutubetv2.common.utils.AppMessages;
 import com.liskovsoft.sharedutils.mylogger.Log;
 import com.liskovsoft.sharedutils.rx.RxHelper;
 import com.liskovsoft.smartyoutubetv2.common.R;
@@ -292,6 +292,10 @@ public class VideoLoaderController extends BasePlayerController {
         // instead of advancing (autoplay / playlist / loop). Cancel once so the next tap resumes.
         if (getPlayerData().isSleepTimerAtVideoEnd()) {
             getPlayerData().cancelSleepTimer();
+            PlayerData.SleepTimerListener listener = getPlayerData().getSleepTimerListener();
+            if (listener != null && listener.onSleepTimerTriggered(true)) {
+                return;
+            }
             getPlayer().setPlayWhenReady(false);
             getPlayer().showOverlay(true);
             Helpers.enableScreensaver(getActivity());
@@ -421,10 +425,14 @@ public class VideoLoaderController extends BasePlayerController {
         // is a live wall-clock deadline; a due timer pauses exactly once and clears itself.
         if (playerData.isSleepTimerDue()) {
             playerData.cancelSleepTimer();
+            PlayerData.SleepTimerListener listener = playerData.getSleepTimerListener();
+            if (listener != null && listener.onSleepTimerTriggered(false)) {
+                return;
+            }
             getPlayer().setPlayWhenReady(false);
             getPlayer().showOverlay(true);
             Helpers.enableScreensaver(getActivity());
-            MessageHelpers.showMessage(getContext(), R.string.player_sleep_timer);
+            AppMessages.showMessage(getContext(), R.string.player_sleep_timer);
             return;
         }
 
@@ -480,7 +488,7 @@ public class VideoLoaderController extends BasePlayerController {
         } else if (!current.isSynced) { // Maybe there's nothing left. E.g. when casting from phone
             // Wait in a loop while suggestions have been loaded...
             if (showLoadingMsg) {
-                MessageHelpers.showMessage(getContext(), R.string.wait_data_loading);
+                AppMessages.showMessage(getContext(), R.string.wait_data_loading);
             }
             // Short videos next fix (suggestions aren't loaded yet)
             boolean isEnded = getPlayer() != null && Math.abs(getPlayer().getDurationMs() - getPlayer().getPositionMs()) < 100;
@@ -571,7 +579,7 @@ public class VideoLoaderController extends BasePlayerController {
         applyAspectRatio(formatInfo);
 
         if (formatInfo.getPaidContentText() != null && getSponsorBlockData().isPaidContentNotificationEnabled()) {
-            MessageHelpers.showMessage(getContext(), formatInfo.getPaidContentText());
+            AppMessages.showMessage(getContext(), formatInfo.getPaidContentText());
         }
 
         if (!formatInfo.isUnplayable()) {

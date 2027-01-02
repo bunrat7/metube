@@ -6,7 +6,7 @@ import com.liskovsoft.mediaserviceinterfaces.data.MediaGroup;
 import com.liskovsoft.mediaserviceinterfaces.data.MediaItem;
 import com.liskovsoft.mediaserviceinterfaces.data.PlaylistInfo;
 import com.liskovsoft.sharedutils.helpers.Helpers;
-import com.liskovsoft.sharedutils.helpers.MessageHelpers;
+import com.liskovsoft.smartyoutubetv2.common.utils.AppMessages;
 import com.liskovsoft.sharedutils.rx.RxHelper;
 import com.liskovsoft.smartyoutubetv2.common.R;
 import com.liskovsoft.smartyoutubetv2.common.app.models.data.BrowseSection;
@@ -59,7 +59,7 @@ public abstract class BaseMenuPresenter extends BasePresenter<Void> {
         if (getDialogPresenter() != null) {
             getDialogPresenter().closeDialog();
         }
-        MessageHelpers.cancelToasts();
+        AppMessages.cancelToasts();
     }
 
     protected void appendTogglePinVideoToSidebarButton() {
@@ -84,7 +84,7 @@ public abstract class BaseMenuPresenter extends BasePresenter<Void> {
                                 // NEWTUBE(menu): the phone looks the channel up quietly; the result
                                 // arrives as its Snackbar (no TV "Please wait" Toast).
                                 if (!PhoneUi.isEnabled()) {
-                                    MessageHelpers.showMessage(getContext(), R.string.wait_data_loading);
+                                    AppMessages.showMessage(getContext(), R.string.wait_data_loading);
                                 }
 
                                 mServiceManager.loadMetadata(
@@ -146,7 +146,7 @@ public abstract class BaseMenuPresenter extends BasePresenter<Void> {
         if (sConfirmationSink != null) {
             sConfirmationSink.show(getContext(), message, action, onAction);
         } else {
-            MessageHelpers.showMessage(getContext(), message);
+            AppMessages.showMessage(getContext(), message);
         }
     }
 
@@ -309,7 +309,7 @@ public abstract class BaseMenuPresenter extends BasePresenter<Void> {
 
             if (isSaved && video.belongsToUserPlaylists()) { // allow deletion only from the Playlists section
                 if (video.playlistId == null) {
-                    MessageHelpers.showMessage(getContext(), R.string.cant_delete_empty_playlist);
+                    AppMessages.showMessage(getContext(), R.string.cant_delete_empty_playlist);
                 } else {
                     AppDialogUtil.showConfirmationDialog(getContext(), getContext().getString(R.string.remove_playlist_fmt, video.title), () -> {
                         removePlaylist(video);
@@ -326,13 +326,13 @@ public abstract class BaseMenuPresenter extends BasePresenter<Void> {
         MediaItemService manager = YouTubeMediaItemService.instance();
         Observable<Void> action = manager.removePlaylistObserve(video.playlistId);
         RxHelper.execute(action,
-                (error) -> MessageHelpers.showMessage(getContext(), error.getLocalizedMessage()),
+                (error) -> AppMessages.showMessage(getContext(), error.getLocalizedMessage()),
                 () -> {
                     if (getCallback() != null) {
                         getCallback().onItemAction(getVideo(), VideoMenuCallback.ACTION_REMOVE);
                     }
                     GeneralData.instance(getContext()).setPlaylistOrder(video.playlistId, -1);
-                    MessageHelpers.showMessage(getContext(), getContext().getString(R.string.removed_from_playlists));
+                    AppMessages.showMessage(getContext(), getContext().getString(R.string.removed_from_playlists));
                 }
         );
     }
@@ -341,8 +341,8 @@ public abstract class BaseMenuPresenter extends BasePresenter<Void> {
         MediaItemService manager = YouTubeMediaItemService.instance();
         Observable<Void> action = video.mediaItem != null && video.mediaItem.getPlaylistId() != null ? manager.savePlaylistObserve(video.mediaItem) : manager.savePlaylistObserve(video.playlistId);
         RxHelper.execute(action,
-                (error) -> MessageHelpers.showMessage(getContext(), error.getLocalizedMessage()),
-                () -> MessageHelpers.showMessage(getContext(), getContext().getString(R.string.saved_to_playlists))
+                (error) -> AppMessages.showMessage(getContext(), error.getLocalizedMessage()),
+                () -> AppMessages.showMessage(getContext(), getContext().getString(R.string.saved_to_playlists))
         );
     }
 
@@ -405,7 +405,7 @@ public abstract class BaseMenuPresenter extends BasePresenter<Void> {
                         String playlistId = GuestLibrary.instance().createPlaylist(newValue);
                         if (video.hasVideo()) {
                             GuestLibrary.instance().addToPlaylist(playlistId, video);
-                            MessageHelpers.showMessage(getContext(), getContext().getString(R.string.saved_to_playlists));
+                            AppMessages.showMessage(getContext(), getContext().getString(R.string.saved_to_playlists));
                         } else {
                             BrowsePresenter.instance(getContext()).refresh();
                         }
@@ -420,12 +420,12 @@ public abstract class BaseMenuPresenter extends BasePresenter<Void> {
                             manager.createPlaylistObserve(newValue, mediaItem);
                     RxHelper.execute(
                             action,
-                            (error) -> MessageHelpers.showMessage(getContext(), error.getLocalizedMessage()),
+                            (error) -> AppMessages.showMessage(getContext(), error.getLocalizedMessage()),
                             () -> {
                                 if (!video.hasVideo()) { // Playlists section
                                     BrowsePresenter.instance(getContext()).refresh();
                                 } else {
-                                    MessageHelpers.showMessage(getContext(), getContext().getString(R.string.saved_to_playlists));
+                                    AppMessages.showMessage(getContext(), getContext().getString(R.string.saved_to_playlists));
                                 }
                             }
                     );
@@ -462,7 +462,7 @@ public abstract class BaseMenuPresenter extends BasePresenter<Void> {
     }
 
     private void showRenamePlaylistDialogUploads(Video video) {
-        MessageHelpers.showMessage(getContext(), R.string.wait_data_loading);
+        AppMessages.showMessage(getContext(), R.string.wait_data_loading);
         mServiceManager.loadChannelUploads(
                 video,
                 mediaGroup -> {
@@ -480,7 +480,7 @@ public abstract class BaseMenuPresenter extends BasePresenter<Void> {
 
     private void showRenamePlaylistDialogSimple(Video video) {
         if (video.getPlaylistId() == null) {
-            MessageHelpers.showMessage(getContext(), R.string.cant_rename_empty_playlist);
+            AppMessages.showMessage(getContext(), R.string.cant_rename_empty_playlist);
             return;
         }
 
@@ -502,7 +502,7 @@ public abstract class BaseMenuPresenter extends BasePresenter<Void> {
                     Observable<Void> action = manager.renamePlaylistObserve(video.getPlaylistId(), newValue);
                     RxHelper.execute(
                             action,
-                            (error) -> MessageHelpers.showMessage(getContext(), R.string.owned_playlist_warning),
+                            (error) -> AppMessages.showMessage(getContext(), R.string.owned_playlist_warning),
                             () -> {
                                 video.title = newValue;
                                 BrowsePresenter.instance(getContext()).syncItem(video);

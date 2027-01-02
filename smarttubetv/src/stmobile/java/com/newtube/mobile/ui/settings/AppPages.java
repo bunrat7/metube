@@ -74,6 +74,7 @@ final class AppPages {
         MainUIData mainUIData = MainUIData.instance(context);
         SearchData searchData = SearchData.instance(context);
 
+        rows.add(SettingsRow.header(context.getString(R.string.mobile_settings_group_appearance)));
         rows.add(SettingsRow.<Integer>choice(context.getString(R.string.mobile_theme))
                 .option(context.getString(R.string.mobile_theme_system), ThemeMode.SYSTEM)
                 .option(context.getString(R.string.mobile_theme_light), ThemeMode.LIGHT)
@@ -85,30 +86,29 @@ final class AppPages {
                 context.getString(R.string.mobile_theme_pure_black_summary),
                 ThemeMode::isPureBlack, on -> ThemeMode.setPureBlack(context, on))
                 .enabledWhen(() -> ThemeMode.get() != ThemeMode.LIGHT));
+        rows.add(interfaceSize(context, mainUIData));
 
+        rows.add(SettingsRow.header(context.getString(R.string.mobile_settings_group_language)));
         LanguageSettingsPresenter language = LanguageSettingsPresenter.instance(context);
         rows.add(SettingsRow.fromRadio(language.createLanguageCategory(),
                 context.getString(R.string.mobile_settings_language)).needsRestart());
         rows.add(SettingsRow.fromRadio(language.createCountryCategory(),
                 context.getString(R.string.mobile_settings_country)).needsRestart());
-
-        rows.add(startScreen(context));
-        rows.add(openYouTubeLinks(context));
-
-        rows.add(interfaceSize(context, mainUIData));
-
-        rows.add(SettingsRow.toggle(context.getString(R.string.mobile_settings_voice_search),
-                context.getString(R.string.mobile_settings_voice_search_summary),
-                searchData::isInstantVoiceSearchEnabled, searchData::setInstantVoiceSearchEnabled));
-
         rows.add(SettingsRow.toggle(context.getString(R.string.mobile_settings_24_hour),
                 context.getString(R.string.mobile_settings_24_hour_summary),
                 generalData::is24HourLocaleEnabled, generalData::set24HourLocaleEnabled).needsRestart());
 
+        rows.add(SettingsRow.header(context.getString(R.string.mobile_settings_group_start)));
+        rows.add(startScreen(context));
+        rows.add(openYouTubeLinks(context));
+        rows.add(SettingsRow.toggle(context.getString(R.string.mobile_settings_voice_search),
+                context.getString(R.string.mobile_settings_voice_search_summary),
+                searchData::isInstantVoiceSearchEnabled, searchData::setInstantVoiceSearchEnabled));
+
         // MeTube(fork): inconspicuous mode changes only the launcher name/icon (real YouTube app icon). Clearly labelled so nobody mistakes
         // it for a different app or a change to the package.
         final MeTubePrefs generalPrefs = MeTubePrefs.instance(context);
-        rows.add(SettingsRow.divider());
+        rows.add(SettingsRow.header(context.getString(R.string.mobile_settings_group_launcher)));
         rows.add(SettingsRow.toggle(context.getString(R.string.mobile_settings_launcher_inconspicuous),
                 context.getString(R.string.mobile_settings_launcher_inconspicuous_summary),
                 generalPrefs::isLauncherInconspicuousEnabled, on -> {
@@ -226,6 +226,7 @@ final class AppPages {
         List<SettingsRow> rows = new ArrayList<>();
         MainUIData mainUIData = MainUIData.instance(context);
 
+        rows.add(SettingsRow.header(context.getString(R.string.mobile_settings_group_navigation)));
         rows.add(SettingsRow.page(context.getString(R.string.mobile_settings_tabs),
                 () -> context.getString(R.string.mobile_settings_tabs_summary), SettingsPages.FEEDS_TABS));
         rows.add(SettingsRow.page(context.getString(R.string.mobile_settings_hidden),
@@ -235,8 +236,7 @@ final class AppPages {
         rows.add(SettingsRow.page(context.getString(R.string.mobile_settings_video_menu),
                 () -> context.getString(R.string.mobile_settings_video_menu_summary), SettingsPages.FEEDS_MENU));
 
-        rows.add(SettingsRow.divider());
-
+        rows.add(SettingsRow.header(context.getString(R.string.mobile_settings_group_lists)));
         rows.add(SettingsRow.<Integer>choice(context.getString(R.string.mobile_settings_thumbnails))
                 .option(context.getString(R.string.mobile_settings_thumbnails_default), ClickbaitRemover.THUMB_QUALITY_DEFAULT)
                 .option(context.getString(R.string.mobile_settings_thumbnails_start), ClickbaitRemover.THUMB_QUALITY_START)
@@ -274,7 +274,7 @@ final class AppPages {
                 }));
 
         final MeTubePrefs feedPrefs = MeTubePrefs.instance(context);
-        rows.add(SettingsRow.divider());
+        rows.add(SettingsRow.header(context.getString(R.string.mobile_settings_group_channel)));
         rows.add(SettingsRow.toggle(context.getString(R.string.mobile_settings_channel_header),
                 context.getString(R.string.mobile_settings_channel_header_summary),
                 feedPrefs::isChannelHeaderEnhanced, feedPrefs::setChannelHeaderEnhanced));
@@ -728,6 +728,7 @@ final class AppPages {
         boolean signedIn = MediaServiceManager.instance().getSelectedAccount() != null;
         boolean guest = MediaServiceManager.instance().isGuestMode();
 
+        rows.add(SettingsRow.header(context.getString(R.string.mobile_settings_privacy_history)));
         if (guest) {
             rows.add(SettingsRow.note(context.getString(R.string.mobile_settings_guest_history_note)));
             rows.add(SettingsRow.action(context.getString(R.string.mobile_settings_clear_watch_history),
@@ -761,7 +762,6 @@ final class AppPages {
 
         // MeTube(fork): privacy posture. Telemetry is blocked by default; watch-history
         // reporting is a separate opt-in layer on top of that.
-        rows.add(SettingsRow.divider());
         rows.add(SettingsRow.header(context.getString(R.string.mobile_settings_privacy_tracking)));
         rows.add(SettingsRow.toggle(context.getString(R.string.mobile_settings_telemetry),
                 context.getString(R.string.mobile_settings_telemetry_summary),
@@ -780,7 +780,6 @@ final class AppPages {
                 .enabledWhen(prefs::isPrivacyProxyEnabled));
         rows.add(SettingsRow.note(context.getString(R.string.mobile_settings_privacy_proxy_note)));
 
-        rows.add(SettingsRow.divider());
         rows.add(SettingsRow.header(context.getString(R.string.mobile_settings_privacy_watch_later)));
         rows.add(SettingsRow.toggle(context.getString(R.string.mobile_settings_auto_remove_watched),
                 context.getString(R.string.mobile_settings_auto_remove_watched_summary),
@@ -788,7 +787,7 @@ final class AppPages {
 
         // The searches MeTube keeps on the phone (signed in or not); Search also clears them
         // whenever it closes while this is on, as the old dialog did when it closed.
-        rows.add(SettingsRow.divider());
+        rows.add(SettingsRow.header(context.getString(R.string.mobile_settings_privacy_search)));
         rows.add(SettingsRow.toggle(context.getString(R.string.mobile_settings_search_history_off),
                 context.getString(R.string.mobile_settings_search_history_off_summary),
                 searchData::isSearchHistoryDisabled, off -> {
@@ -818,6 +817,13 @@ final class AppPages {
         List<SettingsRow> rows = new ArrayList<>();
         MeTubePrefs prefs = MeTubePrefs.instance(context);
 
+        rows.add(SettingsRow.header(context.getString(R.string.mobile_settings_download_subtitles_group)));
+        rows.add(SettingsRow.action(0, context.getString(R.string.mobile_settings_download_subtitle_languages),
+                () -> downloadSubtitleLanguagesSummary(context),
+                AppPages::showDownloadSubtitleLanguagesDialog));
+        rows.add(SettingsRow.note(context.getString(R.string.mobile_settings_download_subtitle_languages_note)));
+
+        rows.add(SettingsRow.header(context.getString(R.string.mobile_settings_download_extras_group)));
         rows.add(SettingsRow.note(context.getString(R.string.mobile_settings_download_extras_note)));
         rows.add(SettingsRow.toggle(context.getString(R.string.mobile_settings_download_likes),
                 context.getString(R.string.mobile_settings_download_likes_summary),
@@ -837,6 +843,73 @@ final class AppPages {
                 .enabledWhen(prefs::isDownloadCommentsEnabled));
 
         return new SettingsPages.Page(context.getString(R.string.mobile_settings_downloads), rows);
+    }
+
+    /** "English (default)" / "English, Spanish" / "None". */
+    static CharSequence downloadSubtitleLanguagesSummary(Context context) {
+        MeTubePrefs prefs = MeTubePrefs.instance(context);
+        Locale appLocale = context.getResources().getConfiguration().getLocales().get(0);
+        List<String> codes = com.newtube.mobile.ui.common.SubtitlePriority.downloadLanguageCodes(prefs, appLocale);
+        if (codes.isEmpty()) {
+            return context.getString(R.string.mobile_settings_download_subtitle_languages_none);
+        }
+        StringBuilder text = new StringBuilder();
+        for (String code : codes) {
+            if (text.length() > 0) {
+                text.append(", ");
+            }
+            text.append(com.newtube.mobile.ui.common.SubtitlePriority.displayLanguageName(code, appLocale));
+        }
+        if (!prefs.hasExplicitDownloadSubtitleLanguages()) {
+            return context.getString(R.string.mobile_settings_download_subtitle_languages_default, text);
+        }
+        return text;
+    }
+
+    static CharSequence downloadsSummary(Context context) {
+        return downloadSubtitleLanguagesSummary(context);
+    }
+
+    private static void showDownloadSubtitleLanguagesDialog(@NonNull SettingsPageFragment page) {
+        Context context = page.requireContext();
+        MeTubePrefs prefs = MeTubePrefs.instance(context);
+        Locale appLocale = context.getResources().getConfiguration().getLocales().get(0);
+        List<String> codes = com.newtube.mobile.ui.common.SubtitlePriority.availableLanguageCodes(appLocale);
+        List<String> selected = com.newtube.mobile.ui.common.SubtitlePriority.downloadLanguageCodes(prefs, appLocale);
+        boolean[] checked = new boolean[codes.size()];
+        for (int i = 0; i < codes.size(); i++) {
+            for (String language : selected) {
+                if (com.newtube.mobile.ui.common.SubtitlePriority.matchesLanguage("", codes.get(i), language)
+                        || codes.get(i).equals(com.newtube.mobile.ui.common.SubtitlePriority.languageKey(language))) {
+                    checked[i] = true;
+                    break;
+                }
+            }
+        }
+        String[] labels = new String[codes.size()];
+        for (int i = 0; i < codes.size(); i++) {
+            labels[i] = com.newtube.mobile.ui.common.SubtitlePriority.displayLanguageName(codes.get(i), appLocale);
+        }
+        AlertDialog dialog = new MaterialAlertDialogBuilder(context, R.style.MobileAlertDialog)
+                .setTitle(R.string.mobile_settings_download_subtitle_languages)
+                .setMultiChoiceItems(labels, checked, (d, which, isChecked) -> checked[which] = isChecked)
+                .setNegativeButton(android.R.string.cancel, null)
+                .setNeutralButton(R.string.mobile_settings_download_subtitle_languages_reset, (d, which) -> {
+                    prefs.resetDownloadSubtitleLanguages();
+                    page.rebuild();
+                })
+                .setPositiveButton(android.R.string.ok, (d, which) -> {
+                    List<String> picked = new ArrayList<>();
+                    for (int i = 0; i < codes.size(); i++) {
+                        if (checked[i]) {
+                            picked.add(codes.get(i));
+                        }
+                    }
+                    prefs.setDownloadSubtitleLanguages(picked);
+                    page.rebuild();
+                })
+                .create();
+        page.showDialog(dialog);
     }
 
     /** A confirmation whose button repeats the verb ("Clear"), red because it deletes something. */

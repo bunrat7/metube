@@ -2,6 +2,23 @@
 
 All notable user-facing changes to NewTube, the phone app built on SmartTube.
 
+## 2.1.2 — 2027-01-02
+
+A follow-up to 2.1.1 with a clearer Settings layout, more download choices, sleep-timer improvements and steadier Wi-Fi playback.
+
+### New
+
+- **Choose downloaded audio and subtitles.** Downloading now asks for audio language (when a video has more than one), then subtitle language, then quality; steps with a single choice are skipped. Manual subtitles come before auto-generated ones, and Settings → Downloads lets you choose which subtitle languages are offered (defaults to the app language).
+- **Sleep timer finishes the session.** When a timed sleep timer runs out, playback closes, the app returns home, shows a 10-second sleep message and closes; an optional setting can lock the phone. "End of video" stops when the video ends without a slider, and cannot be picked while a timed countdown is running.
+- **Clearer Settings.** Options are grouped into Watch, App and System sections with headers and clearer labels, and every setting stays searchable.
+- **Wi-Fi quality hold.** On Wi-Fi or Ethernet, once playback reaches the top available quality it holds it while enough video is buffered instead of dropping at random; mobile data keeps adaptive playback.
+
+### Changed
+
+- **Player gear menu.** The Settings row is gone; quality, subtitles, speed and the other player controls remain.
+- **Channel pages.** Removed the "last upload" line, fixed the header layout and use the channel's real banner instead of a video thumbnail.
+- **Messages.** Notifications and snackbars now stay up for at most 3 seconds and can be swiped away.
+
 ## 2.1.1 — 2027-01-01
 
 A small follow-up to 2.1.0.

@@ -23,12 +23,14 @@
     <string name="mobile_settings_account">Cuenta</string>
     <string name="mobile_settings_account_signed_out">Sin iniciar sesión · Inicia sesión para ver tus suscripciones</string>
     <string name="mobile_settings_account_switch">Cambiar o gestionar cuentas</string>
+    <string name="mobile_settings_group_watch">Ver</string>
     <string name="mobile_settings_group_app">Aplicación</string>
+    <string name="mobile_settings_group_system">Sistema</string>
     <string name="mobile_settings_group_video">Vídeo y audio</string>
-    <string name="mobile_settings_group_other">Otros</string>
+    <string name="mobile_settings_group_other">Sistema</string>
     <string name="mobile_settings_general">General</string>
     <string name="mobile_settings_general_summary">Tema, idioma, pantalla de inicio</string>
-    <string name="mobile_settings_general_summary_value">Tema %1$s, idioma, pantalla de inicio</string>
+    <string name="mobile_settings_general_summary_value">Tema %1$s · %2$s</string>
     <string name="mobile_settings_theme_system_short">del sistema</string>
     <string name="mobile_settings_theme_light_short">claro</string>
     <string name="mobile_settings_theme_dark_short">oscuro</string>
@@ -39,9 +41,11 @@
     <string name="mobile_settings_playback">Reproducción</string>
     <string name="mobile_settings_playback_summary">Reproducción automática, en segundo plano, velocidad</string>
     <string name="mobile_settings_quality">Calidad de vídeo</string>
+    <string name="mobile_settings_quality_summary">Calidad y audio predeterminados</string>
     <string name="mobile_settings_captions">Subtítulos</string>
     <string name="mobile_settings_captions_summary">Estilo, tamaño y posición</string>
     <string name="mobile_settings_sponsorblock_on">Activado · salta patrocinios e intros</string>
+    <string name="mobile_settings_dearrow_summary">Mejores títulos y miniaturas</string>
     <string name="mobile_settings_dearrow_both">Mejores títulos y miniaturas</string>
     <string name="mobile_settings_dearrow_titles_only">Mejores títulos</string>
     <string name="mobile_settings_dearrow_thumbnails_only">Mejores miniaturas</string>
@@ -52,6 +56,10 @@
     <string name="mobile_settings_about">Acerca de</string>
 
     <!-- General -->
+    <string name="mobile_settings_group_appearance">Apariencia</string>
+    <string name="mobile_settings_group_language">Idioma y región</string>
+    <string name="mobile_settings_group_start">Inicio</string>
+    <string name="mobile_settings_group_launcher">Pantalla de inicio</string>
     <string name="mobile_settings_language">Idioma</string>
     <string name="mobile_settings_country">Ubicación</string>
     <string name="mobile_settings_start_screen">Pantalla de inicio</string>
@@ -62,6 +70,9 @@
     <string name="mobile_settings_24_hour_summary">Para la hora de inicio de estrenos y directos</string>
 
     <!-- Tabs and feeds -->
+    <string name="mobile_settings_group_navigation">Navegación</string>
+    <string name="mobile_settings_group_lists">Listas y miniaturas</string>
+    <string name="mobile_settings_group_channel">Páginas de canal</string>
     <string name="mobile_settings_tabs">Pestañas</string>
     <string name="mobile_settings_tabs_summary">Elige qué aparece en la barra inferior y en Tú</string>
     <string name="mobile_settings_tabs_bottom_bar">Barra inferior</string>
@@ -154,6 +165,8 @@
     <string name="mobile_settings_playlists_style_rows">Todos sus vídeos, uno tras otro</string>
 
     <!-- History and privacy -->
+    <string name="mobile_settings_privacy_history">Historial</string>
+    <string name="mobile_settings_privacy_search">Historial de búsqueda</string>
     <string name="mobile_settings_watch_history">Historial de reproducciones</string>
     <string name="mobile_settings_watch_history_auto">Seguir mi ajuste de YouTube</string>
     <string name="mobile_settings_watch_history_auto_desc">Se guarda si tu cuenta de YouTube guarda el historial</string>
@@ -183,6 +196,9 @@
     <string name="mobile_settings_backup_note">Una copia guarda todo lo que has configurado en MeTube. Lo que es de tu cuenta de YouTube, como suscripciones e historial, se queda allí.</string>
 
     <!-- Playback -->
+    <string name="mobile_settings_group_playback">Reproducción</string>
+    <string name="mobile_settings_group_speed">Velocidad de reproducción</string>
+    <string name="mobile_settings_group_sleep">Dormir</string>
     <string name="mobile_settings_video_ends">Al terminar un vídeo</string>
     <string name="mobile_settings_video_ends_next">Reproducir el siguiente</string>
     <string name="mobile_settings_video_ends_repeat">Repetir el vídeo</string>
@@ -208,6 +224,13 @@
     <string name="mobile_settings_natural_voice_summary">Mantiene el tono normal de las voces al acelerar o ralentizar</string>
     <string name="mobile_settings_sleep_timer">Temporizador</string>
     <string name="mobile_settings_sleep_timer_summary">Pausa %1$s después de abrir un vídeo</string>
+    <string name="mobile_settings_sleep_auto_pause">Pausar automáticamente al abrir</string>
+    <string name="mobile_settings_sleep_auto_pause_summary">Pausa %1$s después de abrir un vídeo</string>
+    <string name="mobile_settings_sleep_auto_pause_note">Para un temporizador de una sola vez, usa el botón Temporizador de sueño del reproductor.</string>
+    <string name="mobile_settings_sleep_lock_phone">Bloquear el teléfono al terminar el temporizador</string>
+    <string name="mobile_settings_sleep_lock_phone_on">Activado · el teléfono se bloquea tras el aviso</string>
+    <string name="mobile_settings_sleep_lock_phone_off">Desactivado · la app se cierra y el teléfono sigue desbloqueado</string>
+    <string name="mobile_settings_sleep_lock_phone_explain">MeTube usa el administrador de dispositivos solo para bloquear la pantalla cuando termina el temporizador de sueño. No puede borrar ni cambiar tu teléfono.</string>
     <string name="mobile_settings_audio_focus">Pausar con otros sonidos</string>
     <string name="mobile_settings_audio_focus_summary">Pausa con las llamadas y el audio de otras apps. Se aplica al próximo vídeo que abras</string>
     <string name="mobile_settings_resume">Continuar</string>
@@ -239,6 +262,7 @@
     <string name="mobile_settings_quality_data_saver_note">Con el Ahorro de datos de Android activado, MeTube carga menos por adelantado con datos móviles.</string>
 
     <!-- Captions -->
+    <string name="mobile_settings_group_behavior">Comportamiento</string>
     <string name="mobile_settings_caption_style">Estilo</string>
     <string name="mobile_settings_caption_size">Tamaño</string>
     <string name="mobile_settings_caption_position">Distancia desde abajo</string>
@@ -323,6 +347,26 @@
     <string name="mobile_settings_multi_profiles_summary">Cada cuenta guarda los suyos, empezando por los predeterminados</string>
     <string name="mobile_settings_legacy_feeds">Feeds antiguos</string>
     <string name="mobile_settings_legacy_feeds_summary">Carga Suscripciones, canales y listas como la app de YouTube para TV. Pruébalo si salen vacíos</string>
+
+    <!-- Downloads (issues #55, #199) -->
+    <string name="mobile_settings_downloads">Descargas</string>
+    <string name="mobile_settings_downloads_summary">Detalles sin conexión y subtítulos</string>
+    <string name="mobile_settings_download_subtitles_group">Subtítulos</string>
+    <string name="mobile_settings_download_subtitle_languages">Idiomas de subtítulos para descargar</string>
+    <string name="mobile_settings_download_subtitle_languages_note">El selector de descargas ofrece subtítulos en estos idiomas. Deja solo el idioma de la app para saltar el paso de subtítulos. Los subtítulos manuales siempre van antes que los automáticos.</string>
+    <string name="mobile_settings_download_subtitle_languages_none">Ninguno</string>
+    <string name="mobile_settings_download_subtitle_languages_default">%1$s (predeterminado)</string>
+    <string name="mobile_settings_download_subtitle_languages_reset">Restablecer</string>
+    <string name="mobile_settings_download_extras_group">Detalles extra que guardar</string>
+    <string name="mobile_settings_download_extras_note">Se guardan solo en las descargas nuevas. Todo esto está desactivado hasta que lo actives; una descarga nunca contacta con YouTube por estos datos si no lo está.</string>
+    <string name="mobile_settings_download_likes">Guardar me gusta y no me gusta</string>
+    <string name="mobile_settings_download_likes_summary">Muestra los contadores en la página sin conexión del vídeo</string>
+    <string name="mobile_settings_download_channel_icon">Guardar el icono del canal</string>
+    <string name="mobile_settings_download_channel_icon_summary">Muestra la foto del creador en la página sin conexión</string>
+    <string name="mobile_settings_download_comments">Guardar comentarios</string>
+    <string name="mobile_settings_download_comments_summary">Guarda los primeros comentarios para leerlos sin conexión</string>
+    <string name="mobile_settings_download_comments_count">Comentarios que guardar</string>
+    <string name="mobile_settings_download_comments_count_value">%1$d comentarios</string>
 
     <!-- Player top-right icons editor -->
     <!-- Proxy de YouTube respetuoso con la privacidad -->

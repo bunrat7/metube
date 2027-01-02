@@ -16,19 +16,20 @@ On top of upstream NewTube, this fork ships:
 
 - **Guest mode** — browse, watch, keep history, Watch later, local follows and local playlists
   with no YouTube account at all. Guest data stays on the phone and is seperated from sign-in mode data so signing in later never touches it and signing out brings it back.
-- **Better offline downloads** — progressive downloads that can be played while they download, whole-playlist downloads in order, subtitles in all languages, and automatic Like / Dislike counts, top comments and YouTube channel icons, all toggleable and configurable in the settings. Offline likes, dislikes and comments sync back when you reconnect. Videos still show up in your gallery, just like for NewTube.
+- **Better offline downloads** — progressive downloads that can be played while they download, whole-playlist downloads in order, a choice of audio and subtitle languages before quality, and automatic Like / Dislike counts, top comments and YouTube channel icons, all toggleable and configurable in the settings. Offline likes, dislikes and comments sync back when you reconnect. Videos still show up in your gallery, just like for NewTube.
 - **Unlimited playback queue** — a simple queue for videos that survives app restarts.
-- **Improved channel page** — real banner, avatar, name/subscriber count, latest upload time and a Follow/Subscribe
+- **Improved channel page** — real banner, avatar, name/subscriber count and a Follow/Subscribe
   control with the notification bell show up, toggleable in settings. 
 - **Feed controls** — hide, dim or keep watched videos on Home and Subscriptions, and manage blocked channels and keywords from Settings.
+- **Clearer settings** — grouped, clearly labelled sections with search for every option.
 - **Auto-remove watched videos** — option to automatically remove videos from the 'Watch Later' after being watched. 
-- **Player upgrades** — a combined Save menu, subtitle priority with an audio-language picker, a revamped sleep timer, reorderable or hideable player icons, and Picture-in-Picture over Settings.
+- **Player upgrades** — a combined Save menu, subtitle priority with an audio-language picker, a sleep timer that can close the app and lock the phone, reorderable or hideable player icons, Picture-in-Picture over Settings, and 1080p held on Wi-Fi when buffered.
 - **Quality of life kmpeovements** — quick-access sleep timer, an audio default fallback, a fix to get high-bitrate. 
   video, a hidden cast control, and a default link handler.
 - **Privacy hardening** — a set of switches that block telemetry, strip tracking extensions from
   shared links and end watch-history reporting, plus an optional privacy-friendly YouTube proxy for public channel data. All this without breaking the app or YouTube access.
 
-The launcher icon and app name are rebranded (MeTube), with an optional "camouflage" mode that
+The launcher icon and app name are rebranded (MeTube), with an optional Inconspicuous mode that
 shows a YouTube-looking launcher instead.
 
 ## Getting the app

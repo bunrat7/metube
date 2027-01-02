@@ -6,6 +6,7 @@ import androidx.media3.common.Format;
 import androidx.media3.common.TrackGroup;
 import androidx.media3.common.util.Clock;
 import androidx.media3.exoplayer.source.chunk.MediaChunk;
+import androidx.media3.exoplayer.source.chunk.MediaChunkIterator;
 import androidx.media3.exoplayer.trackselection.AdaptiveTrackSelection;
 import androidx.media3.exoplayer.upstream.BandwidthMeter;
 
@@ -27,9 +28,13 @@ import java.util.List;
  * full-resolution chunks and only NEW chunks are fetched at the window's rung. Nothing here caches
  * the window beyond the snapshot {@link VideoViewportCap#current()} returns.</p>
  *
- * <p>Explicit quality picks are untouched by construction: a {@code TrackSelectionOverride} of
- * one track becomes a {@code FixedTrackSelection}, never this class. Audio formats (no
- * dimensions) are always eligible.</p>
+ * <p><b>Wi-Fi/Auto quality hold</b> (NEWTUBE(quality-hold)): on Wi-Fi/Ethernet, once the top
+ * eligible video rung is selected, a transient bandwidth-estimate dip must not drop it while the
+ * buffer is above {@link #HOLD_MIN_BUFFER_US}. Below that low-water mark (actual starvation
+ * risk), or on any other network, stock ABR takes over again; a selection already on a lower rung
+ * is left to stock ABR to climb back up. Explicit picks and audio are untouched by construction:
+ * a {@code TrackSelectionOverride} of one track becomes a {@code FixedTrackSelection}, never
+ * this class.</p>
  *
  * <p><b>Startup chunks are replaced once the quality goes up</b> ({@link #evaluateQueueSize},
  * NEWTUBE(quality-start)). The first chunks of a playback are fetched before any real transfer
@@ -52,6 +57,8 @@ final class ViewportCappedTrackSelection extends AdaptiveTrackSelection {
     static final long STARTUP_RETAIN_US = 5_000_000;
     /** Startup chunks are replaced only this long after the selection was created. */
     static final long STARTUP_WINDOW_MS = 30_000;
+    /** Below this buffer, Wi-Fi hold releases and stock ABR may down-switch. */
+    static final long HOLD_MIN_BUFFER_US = 10_000_000L;
 
     private final VideoViewportCap mCap;
     private final Clock mClock;
@@ -62,6 +69,9 @@ final class ViewportCappedTrackSelection extends AdaptiveTrackSelection {
     /** Playback-thread cache of the cap resolved against THIS selection's rungs. */
     @Nullable private VideoViewportCap.Viewport mResolvedFor;
     private int mResolvedMaxPixels = Integer.MAX_VALUE;
+    /** The top rung held against bandwidth dips on Wi-Fi/Ethernet, or null when stock ABR runs. */
+    @Nullable private Format mHoldFormat;
+    private boolean mHoldActive;
 
     private ViewportCappedTrackSelection(TrackGroup group, int[] tracks, int type,
             BandwidthMeter bandwidthMeter, long minDurationForQualityIncreaseMs,
@@ -84,6 +94,75 @@ final class ViewportCappedTrackSelection extends AdaptiveTrackSelection {
     public void onPlaybackSpeed(float playbackSpeed) {
         super.onPlaybackSpeed(playbackSpeed);
         mPlaybackSpeed = playbackSpeed;
+    }
+
+    @Override
+    public void updateSelectedTrack(long playbackPositionUs, long bufferedDurationUs,
+            long availableDurationUs, List<? extends MediaChunk> queue,
+            MediaChunkIterator[] mediaChunkIterators) {
+        long nowMs = mClock.elapsedRealtime();
+        updateWifiHold(nowMs, bufferedDurationUs);
+        super.updateSelectedTrack(playbackPositionUs, bufferedDurationUs, availableDurationUs, queue,
+                mediaChunkIterators);
+        if (mHoldActive && getSelectedFormat() != mHoldFormat) {
+            // The held rung was excluded (or the selector moved it) in this decision; recompute
+            // from the new selection on the next chunk request.
+            mHoldActive = false;
+            mHoldFormat = null;
+        }
+    }
+
+    /**
+     * Decide whether this selection may hold its current top video rung against a bandwidth
+     * estimate dip: only on Wi-Fi/Ethernet, only with a healthy buffer, and only when the
+     * current rung is already the top eligible one (a lower rung must be free to climb via stock
+     * ABR). A first (UNKNOWN) decision is always stock ABR.
+     */
+    private void updateWifiHold(long nowMs, long bufferedDurationUs) {
+        boolean hold = false;
+        Format target = null;
+        Format selected = getSelectedFormat();
+        if (selected != null && isVideoFormat(selected)
+                && getSelectionReason() != C.SELECTION_REASON_UNKNOWN
+                && bufferedDurationUs >= HOLD_MIN_BUFFER_US
+                && MeteredNetworkMonitor.isWifiOrEthernet()
+                && VideoViewportCap.allows(selected, resolveMaxPixels())
+                && isTopEligibleVideo(getSelectedIndex(), nowMs)) {
+            hold = true;
+            target = selected;
+        }
+        if (hold && (!mHoldActive || target != mHoldFormat)) {
+            NetPath.log(NetPath.context() + " quality-hold on rung="
+                    + VideoRungLog.describe(target) + " buffered="
+                    + (bufferedDurationUs / 1_000_000) + "s");
+        } else if (!hold && mHoldActive) {
+            NetPath.log(NetPath.context() + " quality-hold off buffered="
+                    + (bufferedDurationUs / 1_000_000) + "s wifi="
+                    + (MeteredNetworkMonitor.isWifiOrEthernet() ? "y" : "n"));
+        }
+        mHoldActive = hold;
+        mHoldFormat = target;
+    }
+
+    private boolean isTopEligibleVideo(int selectedIndex, long nowMs) {
+        if (selectedIndex < 0 || selectedIndex >= length()) {
+            return false;
+        }
+        int maxPixels = resolveMaxPixels();
+        for (int i = 0; i < selectedIndex; i++) {
+            if (isTrackExcluded(i, nowMs)) {
+                continue;
+            }
+            Format format = getFormat(i);
+            if (isVideoFormat(format) && VideoViewportCap.allows(format, maxPixels)) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    private static boolean isVideoFormat(Format format) {
+        return format.width > 0 && format.height > 0;
     }
 
     @Override
@@ -145,8 +224,13 @@ final class ViewportCappedTrackSelection extends AdaptiveTrackSelection {
 
     @Override
     protected boolean canSelectFormat(Format format, int trackBitrate, long effectiveBitrate) {
-        return super.canSelectFormat(format, trackBitrate, effectiveBitrate)
-                && VideoViewportCap.allows(format, resolveMaxPixels());
+        if (!VideoViewportCap.allows(format, resolveMaxPixels())) {
+            return false;
+        }
+        if (mHoldActive && format == mHoldFormat) {
+            return true;
+        }
+        return super.canSelectFormat(format, trackBitrate, effectiveBitrate);
     }
 
     /** Integer.MAX_VALUE when no cap is set. Recomputed only when the window snapshot changes. */

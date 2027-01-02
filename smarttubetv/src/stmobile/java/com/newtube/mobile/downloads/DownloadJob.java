@@ -535,10 +535,15 @@ final class DownloadJob {
         }
     }
 
-    /** One copy per video and kind: a re-download replaces the earlier file. */
+    /**
+     * One copy per video, kind and audio language variant: a re-download of the same language
+     * replaces the earlier file, while different language variants can coexist.
+     */
     private void retirePreviousCopies() {
         for (DownloadItem other : mRegistry.items()) {
-            if (other != mItem && other.isDone() && other.videoId.equals(mItem.videoId) && other.kind == mItem.kind) {
+            if (other != mItem && other.isDone() && other.videoId.equals(mItem.videoId)
+                    && other.kind == mItem.kind
+                    && DownloadOptions.sameAudioTrackKey(other.audioTrack, mItem.audioTrack)) {
                 mStorage.delete(other.outputUri);
                 if (other.thumbPath != null) {
                     //noinspection ResultOfMethodCallIgnored

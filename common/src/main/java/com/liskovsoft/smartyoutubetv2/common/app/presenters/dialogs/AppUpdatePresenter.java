@@ -4,7 +4,7 @@ import android.annotation.SuppressLint;
 import android.content.Context;
 import com.liskovsoft.appupdatechecker2.AppUpdateChecker;
 import com.liskovsoft.appupdatechecker2.AppUpdateCheckerListener;
-import com.liskovsoft.sharedutils.helpers.MessageHelpers;
+import com.liskovsoft.smartyoutubetv2.common.utils.AppMessages;
 import com.liskovsoft.sharedutils.mylogger.Log;
 import com.liskovsoft.smartyoutubetv2.common.R;
 import com.liskovsoft.smartyoutubetv2.common.app.models.errors.ErrorFragmentData;
@@ -125,12 +125,12 @@ public class AppUpdatePresenter extends BasePresenter<Void> implements AppUpdate
             LoadingManager.showLoading(getContext(), false);
 
             if (AppUpdateCheckerListener.LATEST_VERSION.equals(error.getMessage())) {
-                MessageHelpers.showMessage(getContext(), R.string.update_not_found);
+                AppMessages.showMessage(getContext(), R.string.update_not_found);
             } else {
                 // NEWTUBE(update-check): the cause is a network or parser exception (a missing manifest
                 // read as JSON showed "Value Not of type java.lang.String..."), so it goes to the log.
                 Log.e(TAG, "Update check failed: %s", error);
-                MessageHelpers.showMessage(getContext(), R.string.update_check_failed);
+                AppMessages.showMessage(getContext(), R.string.update_check_failed);
             }
         }
 
